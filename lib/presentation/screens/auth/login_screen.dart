@@ -148,3 +148,103 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     const Spacer(flex: 3),
 
                     // ── Error message ───────────────────────────────────
+                    if (_errorMessage != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: AppColors.error.withValues(alpha: 0.3)),
+                        ),
+                        child: Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.error,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // ── Sign in with Google ─────────────────────────────
+                    _SignInButton(
+                      onPressed: _loading ? null : _handleGoogleSignIn,
+                      loading: _loading,
+                      icon: _GoogleIcon(),
+                      label: 'Masuk dengan Google',
+                      backgroundColor: AppColors.surfaceElevated,
+                      foregroundColor: AppColors.textPrimary,
+                      borderColor: AppColors.border,
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // ── Divider ─────────────────────────────────────────
+                    Row(
+                      children: [
+                        const Expanded(child: Divider(color: AppColors.border)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'atau',
+                            style: TextStyle(
+                              color: AppColors.textHint,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        const Expanded(child: Divider(color: AppColors.border)),
+                      ],
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // ── Explore anonymously ─────────────────────────────
+                    _SignInButton(
+                      onPressed: _loading ? null : _handleAnonymousSignIn,
+                      loading: false,
+                      icon: const Icon(
+                        Icons.explore_outlined,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                      label: 'Jelajahi Tanpa Akun',
+                      backgroundColor: AppColors.primary.withValues(alpha: 0.10),
+                      foregroundColor: AppColors.primary,
+                      borderColor: AppColors.primary.withValues(alpha: 0.3),
+                    ),
+
+                    const SizedBox(height: 32),
+
+                    // ── Disclaimer ──────────────────────────────────────
+                    const Text(
+                      'Dengan masuk, kamu menyetujui Syarat & Ketentuan\ndan Kebijakan Privasi Cafind.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textHint,
+                        height: 1.6,
+                      ),
+                    ),
+
+                    const Spacer(flex: 1),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // ── Full-screen loading overlay ─────────────────────────────────
+          if (_loading)
+            Container(
+              color: Colors.black45,
+              child: const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+            ),
+        ],
+      ),
