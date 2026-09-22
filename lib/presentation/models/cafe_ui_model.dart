@@ -43,3 +43,49 @@ class CafeUiModel extends Equatable {
   /// Peak-hour summary derived from review timestamps.
   /// Example: 'Usually busy around 19:00 – 21:00'
   final String popularLoadTime;
+
+  /// Start hour of the busy window (0–23 inclusive). Used by BusyTimeBar (TC-13).
+  final int busyHourStart;
+
+  /// End hour of the busy window (0–23 inclusive). Used by BusyTimeBar (TC-13).
+  final int busyHourEnd;
+
+  /// Optional hero image URL. Will be null until the backend provides one.
+  final String? imageUrl;
+
+  const CafeUiModel({
+    required this.id,
+    required this.name,
+    required this.address,
+    required this.overallRating,
+    required this.relevanceScore,
+    required this.tags,
+    required this.absaScores,
+    required this.popularLoadTime,
+    required this.busyHourStart,
+    required this.busyHourEnd,
+    this.imageUrl,
+  });
+
+  // ---------------------------------------------------------------------------
+  // Convenience helpers used by the UI
+  // ---------------------------------------------------------------------------
+
+  /// Returns the aspect with the highest positive score.
+  /// Used to show the single "best quality" badge on a card.
+  MapEntry<String, double>? get topAbsaEntry {
+    if (absaScores.isEmpty) return null;
+    return absaScores.entries.reduce((a, b) => a.value >= b.value ? a : b);
+  }
+
+  /// Relevance as a rounded integer percentage string (e.g. '94%').
+  String get relevancePercent =>
+      '${(relevanceScore * 100).round()}%';
+
+  @override
+  List<Object?> get props => [
+        id, name, address, overallRating, relevanceScore,
+        tags, absaScores, popularLoadTime,
+        busyHourStart, busyHourEnd, imageUrl,
+      ];
+}
