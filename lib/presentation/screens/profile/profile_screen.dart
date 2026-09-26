@@ -98,3 +98,103 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
             content: Text(e.message),
             backgroundColor: AppColors.error,
           ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menghubungkan akun. Coba lagi.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _linking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ref.watch(stringsProvider);
+    final user = widget.user;
+    final isAnonymous = user?.isAnonymous ?? false;
+    final displayName = isAnonymous
+        ? strings.anonymousUser
+        : (user?.displayName ?? 'Pengguna Cafind');
+    final email = isAnonymous ? strings.noAccountEmail : (user?.email ?? '-');
+    final photoUrl = user?.photoURL;
+
+    return CustomScrollView(
+      slivers: [
+        // ── Header ───────────────────────────────────────────────────────
+        SliverToBoxAdapter(
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  context.isDarkMode ? const Color(0xFF1C1814) : const Color(0xFFF2ECE1),
+                  context.backgroundColor,
+                ],
+              ),
+            ),
+
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+                child: Column(
+                  children: [
+                    // Avatar
+                    Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        CircleAvatar(
+                          radius: 50,
+                          backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                          backgroundImage:
+                              photoUrl != null ? NetworkImage(photoUrl) : null,
+                          child: photoUrl == null
+                              ? Icon(
+                                  isAnonymous
+                                      ? Icons.person_outline_rounded
+                                      : Icons.person_rounded,
+                                  size: 52,
+                                  color: AppColors.primary,
+                                )
+                              : null,
+                        ),
+                        if (isAnonymous)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.warning,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Text(
+                              'Tamu',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Name
+                    Text(
+                      displayName,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+
+                    const SizedBox(height: 6),
