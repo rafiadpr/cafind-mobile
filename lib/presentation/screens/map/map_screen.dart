@@ -148,3 +148,103 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               // Cafe markers (30–50 pins rendered smoothly)
               cafesAsync.when(
                 data: (cafes) => MarkerLayer(
+                  markers: cafes
+                      .where((cafe) => cafe.latitude != 0.0 && cafe.longitude != 0.0)
+                      .map(
+                        (cafe) => Marker(
+                          point: LatLng(cafe.latitude, cafe.longitude),
+                          width: 42,
+                          height: 42,
+                          child: Tooltip(
+                            message: cafe.name,
+                            child: GestureDetector(
+                              onTap: () => context.push(
+                                AppRoutes.cafeDetailPath(cafe.id),
+                              ),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.primary.withValues(alpha: 0.5),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.local_cafe_rounded,
+                                  color: Colors.black,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+                loading: () => const MarkerLayer(markers: []),
+                error: (_, _) => const MarkerLayer(markers: []),
+              ),
+
+              // User location marker (User Location Pin)
+              if (_userLocation != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _userLocation!,
+                      width: 36,
+                      height: 36,
+                      child: Tooltip(
+                        message: 'Lokasi Anda',
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withValues(alpha: 0.25),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            Container(
+                              width: 16,
+                              height: 16,
+                              decoration: BoxDecoration(
+                                color: Colors.blueAccent,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2.5),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black38,
+                                    blurRadius: 4,
+                                    offset: Offset(0, 1),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+
+          // Loading bar at top
+          if (cafesAsync.isLoading)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(
+                color: AppColors.primary,
+                backgroundColor: Colors.transparent,
+                minHeight: 3,
+              ),
+            ),
+
