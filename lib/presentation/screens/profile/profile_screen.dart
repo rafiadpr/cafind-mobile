@@ -198,3 +198,103 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                     ),
 
                     const SizedBox(height: 6),
+
+                    // Email
+                    Text(
+                      email,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    // UID chip
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Text(
+                        'UID: ${user?.uid.substring(0, 12) ?? '—'}...',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textHint,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // ── Menu Items ────────────────────────────────────────────────────
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              // TC-12: Navigate to saved cafes list
+              _MenuItem(
+                icon: Icons.bookmark_border_rounded,
+                label: strings.savedCafes,
+                onTap: () => context.push(AppRoutes.savedCafes),
+              ),
+              _MenuItem(
+                icon: Icons.history_rounded,
+                label: strings.searchHistory,
+                onTap: () {}, // TODO: implement search history
+              ),
+              // TC-14: Navigate to my reviews
+              _MenuItem(
+                icon: Icons.star_border_rounded,
+                label: strings.myReviews,
+                onTap: () => context.push(AppRoutes.myReviews),
+              ),
+              // TC-15: Navigate to settings
+              _MenuItem(
+                icon: Icons.settings_outlined,
+                label: strings.settings,
+                onTap: () => context.push(AppRoutes.settings),
+              ),
+
+              const SizedBox(height: 8),
+              Divider(color: context.borderColor),
+              const SizedBox(height: 8),
+
+              // TC-05: Anonymous upgrade CTA — now wired to linkGoogleAccount()
+              if (isAnonymous)
+                _UpgradeBanner(
+                  loading: _linking,
+                  onSignIn: _linking ? null : _handleGuestUpgrade,
+                ),
+
+              const SizedBox(height: 16),
+
+              // ── Logout Button ────────────────────────────────────────
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: _signingOut ? null : _handleSignOut,
+                  icon: _signingOut
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.error,
+                          ),
+                        )
+                      : const Icon(Icons.logout_rounded, size: 20),
+                  label: Text(_signingOut ? '${strings.signOut}...' : strings.signOut),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    side: BorderSide(
+                      color: AppColors.error.withValues(alpha: 0.4),
