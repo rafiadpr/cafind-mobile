@@ -248,3 +248,83 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               ),
             ),
 
+          // Top overlay: title + counter + refresh + recenter
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.map_rounded,
+                            color: AppColors.primary, size: 18),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Cafe Map',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        cafesAsync.maybeWhen(
+                          data: (cafes) => Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${cafes.length} Kafe',
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          orElse: () => const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+
+                  // Refresh button for map
+                  GestureDetector(
+                    onTap: () => ref.read(mapCafesProvider.notifier).refresh(),
+                    child: Container(
+                      width: 42,
+                      height: 42,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: const Icon(Icons.refresh_rounded,
+                          color: AppColors.primary, size: 20),
+                    ),
+                  ),
+
+                  // Recenter button (My Location)
+                  Tooltip(
+                    message: 'Lokasi Saya',
+                    child: GestureDetector(
+                      key: const Key('my_location_button'),
+                      onTap: _isLocating ? null : _fetchAndCenterUserLocation,
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(10),
