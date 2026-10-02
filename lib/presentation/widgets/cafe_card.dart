@@ -68,3 +68,108 @@ class CafeCard extends StatelessWidget {
                           Icons.location_on_rounded,
                           color: context.textHintColor,
                           size: 13,
+                        ),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            cafe.address,
+                            style: TextStyle(
+                              color: context.textSecondaryColor,
+                              fontSize: 12,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    // Rating + review count + top ABSA chip
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          color: AppColors.starFilled,
+                          size: 15,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          cafe.rating.toStringAsFixed(1),
+                          style: TextStyle(
+                            color: context.textPrimaryColor,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '(${cafe.reviewCount})',
+                          style: TextStyle(
+                            color: context.textHintColor,
+                            fontSize: 12,
+                          ),
+                        ),
+
+                        // Show top positive ABSA aspect if available
+                        if (cafe.absa.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          _TopAspectBadge(
+                            aspect: cafe.absa
+                                .where((a) => a.sentiment == 'positive')
+                                .fold<AspectSentiment?>(
+                                    null,
+                                    (best, a) =>
+                                        best == null ||
+                                                a.confidence > best.confidence
+                                            ? a
+                                            : best),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              Icon(
+                Icons.chevron_right_rounded,
+                color: context.textHintColor,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopAspectBadge extends StatelessWidget {
+  final AspectSentiment? aspect;
+  const _TopAspectBadge({this.aspect});
+
+  @override
+  Widget build(BuildContext context) {
+    if (aspect == null) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.sentimentPositive.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: AppColors.sentimentPositive.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Text(
+        '✓ ${aspect!.aspect}',
+        style: const TextStyle(
+          color: AppColors.sentimentPositive,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
