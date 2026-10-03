@@ -28,3 +28,33 @@ class SavedCafesScreen extends ConsumerWidget {
         title: Text(strings.savedCafes),
         backgroundColor: context.backgroundColor,
         foregroundColor: context.textPrimaryColor,
+        elevation: 0,
+      ),
+      body: savedCafes.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.bookmark_border_rounded,
+                    size: 64,
+                    color: context.textHintColor,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Belum ada cafe tersimpan.\nTambahkan dengan menekan ikon bookmark.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: context.textSecondaryColor),
+                  ),
+                ],
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: savedCafes.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, i) {
+                final cafe = savedCafes[i];
+                return ListTile(
+                  tileColor: context.surfaceElevatedColor,
+                  shape: RoundedRectangleBorder(
