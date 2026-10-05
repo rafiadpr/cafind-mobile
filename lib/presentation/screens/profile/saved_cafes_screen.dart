@@ -58,3 +58,38 @@ class SavedCafesScreen extends ConsumerWidget {
                 return ListTile(
                   tileColor: context.surfaceElevatedColor,
                   shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: context.borderColor),
+                  ),
+                  leading: const Icon(
+                    Icons.local_cafe_rounded,
+                    color: AppColors.primary,
+                  ),
+                  title: Text(
+                    cafe.name,
+                    style: TextStyle(
+                      color: context.textPrimaryColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    cafe.address,
+                    style: TextStyle(color: context.textSecondaryColor),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(
+                      Icons.bookmark_rounded,
+                      color: AppColors.primary,
+                    ),
+                    onPressed: () =>
+                        ref.read(savedCafesProvider.notifier).toggle(cafe.id),
+                    tooltip: strings.removeSavedCafe,
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
