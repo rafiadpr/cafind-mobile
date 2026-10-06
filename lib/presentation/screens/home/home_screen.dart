@@ -148,3 +148,203 @@ class HomeScreen extends ConsumerWidget {
               return SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 sliver: SliverList.separated(
+                  itemCount: cafes.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 16),
+                  itemBuilder: (context, i) => _CafeCard(
+                    cafe: cafes[i],
+                    onTap: () => context.push(AppRoutes.cafeDetailPath(cafes[i].id)),
+                  ),
+                ),
+              );
+            },
+            loading: () => const SliverToBoxAdapter(
+              child: Center(child: Padding(padding: EdgeInsets.all(40.0), child: CircularProgressIndicator())),
+            ),
+            error: (err, stack) {
+              debugPrint('🚨 [HomeScreen] Error loading cafes: $err');
+              debugPrint('   StackTrace: $stack');
+              final errorMessage = err is Failure ? err.message : err.toString();
+              return SliverToBoxAdapter(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(40.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.cloud_off_rounded,
+                          size: 64,
+                          color: AppColors.textHint,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Gagal terhubung ke server.\n$errorMessage',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 14,
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        ElevatedButton.icon(
+                          onPressed: () => _handleRefresh(context, ref),
+                          icon: const Icon(Icons.refresh_rounded, size: 20),
+                          label: const Text('Coba Lagi'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.background,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _HomeHeader — SliverAppBar with ambient gradient
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _HomeHeader extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(stringsProvider);
+
+    return SliverAppBar(
+      expandedHeight: 140,
+      floating: true,
+      snap: true,
+      backgroundColor: context.backgroundColor,
+      flexibleSpace: FlexibleSpaceBar(
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Ambient amber glow from the top-left
+            Container(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-0.8, -1.0),
+                  radius: 1.4,
+                  colors: [
+                    const Color(0x33E8A838), // primary amber, 20% opacity
+                    context.backgroundColor,
+                  ],
+                ),
+              ),
+            ),
+            // Header content
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // App name + tagline
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            RichText(
+                              text: TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: 'Caf',
+                                    style: TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w800,
+                                      color: context.textPrimaryColor,
+                                    ),
+                                  ),
+                                  const TextSpan(
+                                    text: 'ind',
+                                    style: TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              strings.appTagline,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: context.textSecondaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // Action buttons: Refresh and Map
+                        Row(
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.refresh),
+                              color: AppColors.primary,
+                              tooltip: 'Refresh',
+                              style: IconButton.styleFrom(
+                                backgroundColor: context.surfaceElevatedColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(color: context.borderColor),
+                                ),
+                                minimumSize: const Size(42, 42),
+                                padding: EdgeInsets.zero,
+                              ),
+                              onPressed: () => _handleRefresh(context, ref),
+                            ),
+                            const SizedBox(width: 8),
+
+                            // Map icon button
+                            _IconCircleButton(
+                              icon: Icons.map_outlined,
+                              onTap: () => context.go(AppRoutes.map),
+                            ),
+                          ],
+                        ),
+
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _SearchBar — static tap-target (real search is on the Search screen)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SearchBar extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(stringsProvider);
+
+    return GestureDetector(
+      onTap: () => context.go(AppRoutes.search),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        decoration: BoxDecoration(
