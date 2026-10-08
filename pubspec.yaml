@@ -1,0 +1,63 @@
+name: cafind
+description: "Cafind — Smart Cafe Finder for Malang"
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State management & DI
+  flutter_riverpod: ^3.0.0
+  riverpod_annotation: ^4.0.0
+
+  # Navigation
+  go_router: ^18.0.1
+
+  # Networking
+  dio: ^5.7.0
+
+  # Maps
+  flutter_map: ^8.1.1
+  latlong2: ^0.10.1
+
+  # Data classes
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.12.0
+
+  # UI / Fonts
+  google_fonts: ^8.2.1
+
+  # Utils
+  equatable: ^3.0.0
+
+  # Firebase Auth
+  firebase_core: ^3.8.0
+  firebase_auth: ^5.3.4
+  google_sign_in: ^6.2.1
+  geolocator: ^14.0.3
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+  # Code generation
+  build_runner: ^2.4.13
+  riverpod_generator: ^4.0.0
+  freezed: ^4.0.1
+  json_serializable: ^6.8.0
+
+  # Mocking for unit & widget tests
+  mocktail: ^1.0.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/fonts/
