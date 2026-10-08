@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "555128683022",
+    "project_id": "cafind-5112e",
+    "storage_bucket": "cafind-5112e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:555128683022:android:66a021e1a873f391fc5a5f",
+        "android_client_info": {
+          "package_name": "com.cafind.cafind"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "555128683022-olbv4ib2siaknngn9fmjdvdtkl8icmji.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDWhILxv7AY9s6TUSecvWmaML0HKsi_OhM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "555128683022-olbv4ib2siaknngn9fmjdvdtkl8icmji.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:555128683022:android:22e1b57c2f5d4392fc5a5f",
+        "android_client_info": {
+          "package_name": "com.example.cafind"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "555128683022-olbv4ib2siaknngn9fmjdvdtkl8icmji.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDWhILxv7AY9s6TUSecvWmaML0HKsi_OhM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "555128683022-olbv4ib2siaknngn9fmjdvdtkl8icmji.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
