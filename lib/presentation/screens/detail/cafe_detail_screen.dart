@@ -148,3 +148,233 @@ class _CafeDetailBody extends StatelessWidget {
                 const SizedBox(height: 12),
                 
                 // ---- External Navigation Button ----
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      final url = Uri.parse(
+                          'https://www.google.com/maps/search/?api=1&query=${cafe.latitude},${cafe.longitude}');
+                      if (await canLaunchUrl(url)) {
+                        await launchUrl(url, mode: LaunchMode.externalApplication);
+                      } else {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Could not open Google Maps')),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.map_rounded),
+                    label: const Text('Arahkan di Google Maps'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.background,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+                const Divider(color: AppColors.divider),
+                const SizedBox(height: 20),
+
+                // ---- ABSA Results ----
+                if (cafe.absa.isNotEmpty) ...[
+                  Text('AI Sentiment Analysis',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Powered by IndoBERT — aspect-based analysis of real reviews',
+                    style: const TextStyle(
+                        color: AppColors.textHint, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: cafe.absa
+                        .map((a) => ReviewChip(aspect: a))
+                        .toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  const Divider(color: AppColors.divider),
+                  const SizedBox(height: 20),
+                ],
+
+                // ---- Categories ----
+                if (cafe.categories.isNotEmpty) ...[
+                  Text('Categories',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: cafe.categories
+                        .map((c) => Chip(label: Text(c)))
+                        .toList(),
+                  ),
+                  const SizedBox(height: 32),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MiniMapHeader extends StatefulWidget {
+  final CafeEntity cafe;
+  const _MiniMapHeader({required this.cafe});
+
+  @override
+  State<_MiniMapHeader> createState() => _MiniMapHeaderState();
+}
+
+class _MiniMapHeaderState extends State<_MiniMapHeader> {
+  final MapController _mapController = MapController();
+  LatLng? _userLocation;
+
+  Future<void> _fetchAndMoveToUserLocation() async {
+    try {
+      // 1. Check if GPS service is enabled
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Tolong nyalakan GPS/Lokasi di HP kamu.')),
+          );
+        }
+        return;
+      }
+
+      // 2. Request permission if not already granted
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission(); // THIS TRIGGERS THE POPUP
+        if (permission == LocationPermission.denied) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Izin lokasi ditolak.')),
+            );
+          }
+          return;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Izin lokasi diblokir permanen. Buka setting HP untuk mengubahnya.')),
+          );
+        }
+        return;
+      }
+
+      // 3. Fetch the current high-accuracy position
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mencari lokasi kamu...'), duration: Duration(seconds: 1)),
+        );
+      }
+      
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+      
+      final userLatLng = LatLng(position.latitude, position.longitude);
+      
+      // Update local state to render the blue dot
+      if (mounted) {
+        setState(() {
+          _userLocation = userLatLng;
+        });
+      }
+
+      // Smoothly animate/move the map to the user's location
+      _mapController.move(userLatLng, 15);
+      
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+           SnackBar(content: Text('Error: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cafePoint = LatLng(widget.cafe.latitude, widget.cafe.longitude);
+    
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: cafePoint,
+            initialZoom: 16,
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+            ),
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.cafind.cafind',
+            ),
+            MarkerLayer(
+              markers: [
+                // 1. Cafe Location Marker
+                Marker(
+                  point: cafePoint,
+                  width: 50,
+                  height: 50,
+                  alignment: Alignment.topCenter,
+                  child: const Icon(
+                    Icons.location_on,
+                    color: Colors.redAccent,
+                    size: 50,
+                  ),
+                ),
+                // 2. User Location Marker (Blue Dot)
+                if (_userLocation != null)
+                  Marker(
+                    point: _userLocation!,
+                    width: 20,
+                    height: 20,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.blue,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        
+        // Floating Action Button Overlay
+        Positioned(
+          bottom: 16,
+          right: 16,
+          child: FloatingActionButton(
+            mini: true,
+            backgroundColor: AppColors.surface,
+            onPressed: _fetchAndMoveToUserLocation,
+            child: const Icon(Icons.my_location_rounded, color: AppColors.primary),
+          ),
+        ),
+      ],
+    );
+  }
+}
