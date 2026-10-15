@@ -347,6 +347,8 @@ class _SettingsTile extends StatelessWidget {
               children: [
                 Text(
                   title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -419,6 +421,8 @@ class _LanguageOptionTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
