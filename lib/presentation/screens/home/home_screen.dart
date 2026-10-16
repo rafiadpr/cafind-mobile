@@ -12,6 +12,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/errors/failures.dart';
 import '../../../core/router/app_router.dart';
 import '../../models/cafe_ui_model.dart';
+import '../../widgets/cafe_load_state.dart';
 import '../../providers/cafe_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/saved_cafes_provider.dart';
@@ -158,7 +159,7 @@ class HomeScreen extends ConsumerWidget {
               );
             },
             loading: () => const SliverToBoxAdapter(
-              child: Center(child: Padding(padding: EdgeInsets.all(40.0), child: CircularProgressIndicator())),
+              child: CafeLoadState(message: 'Memuat cafe...', loading: true),
             ),
             error: (err, stack) {
               debugPrint('🚨 [HomeScreen] Error loading cafes: $err');
