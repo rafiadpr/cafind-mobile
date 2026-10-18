@@ -9,6 +9,7 @@ import '../../../domain/entities/cafe_entity.dart';
 import '../../providers/cafe_provider.dart';
 import '../../widgets/review_chip.dart';
 import '../../widgets/star_rating.dart';
+import '../../widgets/cafe_load_state.dart';
 
 class CafeDetailScreen extends ConsumerWidget {
   final String cafeId;
@@ -25,9 +26,9 @@ class CafeDetailScreen extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
-        error: (e, _) => Center(
-          child: Text('Error: $e',
-              style: const TextStyle(color: AppColors.error)),
+        error: (e, _) => CafeLoadState(
+          message: 'Detail cafe belum dapat dimuat. Periksa koneksi lalu coba lagi.',
+          onRetry: () => ref.invalidate(cafeDetailProvider(cafeId)),
         ),
       ),
     );
@@ -112,7 +113,7 @@ class _CafeDetailBody extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 16),
-                
+
                 // ---- Opening Hours & Price Range ----
                 Row(
                   children: [
@@ -146,7 +147,7 @@ class _CafeDetailBody extends StatelessWidget {
                 const SizedBox(height: 8),
 
                 const SizedBox(height: 12),
-                
+
                 // ---- External Navigation Button ----
                 SizedBox(
                   width: double.infinity,
@@ -281,13 +282,13 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
           const SnackBar(content: Text('Mencari lokasi kamu...'), duration: Duration(seconds: 1)),
         );
       }
-      
+
       final position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
       );
-      
+
       final userLatLng = LatLng(position.latitude, position.longitude);
-      
+
       // Update local state to render the blue dot
       if (mounted) {
         setState(() {
@@ -297,7 +298,7 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
 
       // Smoothly animate/move the map to the user's location
       _mapController.move(userLatLng, 15);
-      
+
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -310,7 +311,7 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
   @override
   Widget build(BuildContext context) {
     final cafePoint = LatLng(widget.cafe.latitude, widget.cafe.longitude);
-    
+
     return Stack(
       children: [
         FlutterMap(
@@ -362,7 +363,7 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
             ),
           ],
         ),
-        
+
         // Floating Action Button Overlay
         Positioned(
           bottom: 16,
