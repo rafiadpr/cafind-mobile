@@ -6,7 +6,7 @@
 ///
 /// Fields are designed to match the ML pipeline output:
 ///   - [relevanceScore]   → SBERT cosine similarity (0.0 – 1.0)
-///   - [absaScores]       → IndoBERT ABSA per-aspect confidence scores
+///   - [absaScores]       → Per-aspect sentiment scores
 ///   - [tags]             → Distilled tags from clustering/labeling
 ///   - [popularLoadTime]  → Derived from peak-hour review timestamps
 ///   - [busyHourStart]    → Start of peak hour window (0–23) for BusyTimeBar
@@ -35,7 +35,7 @@ class CafeUiModel extends Equatable {
   /// Examples: 'WFC', 'Quiet', 'Fast Wifi', 'Affordable', 'Instagramable'
   final List<String> tags;
 
-  /// IndoBERT ABSA per-aspect sentiment scores.
+  /// Per-aspect sentiment scores.
   /// Key   → aspect label  (e.g. 'Taste', 'Price', 'Service', 'Ambience', 'Wifi')
   /// Value → positive sentiment confidence (0.0 – 1.0)
   final Map<String, double> absaScores;

@@ -33,13 +33,27 @@ class CafeRepositoryImpl implements CafeRepository {
   @override
   Future<List<CafeEntity>> semanticSearch(String query) async {
     final models = await _datasource.semanticSearch(query);
-    return models.map((m) => m.toEntity()).toList();
+    return models
+        .map(
+          (item) => item.cafe.toEntity(
+            searchMatch: item.match,
+            reviewExcerpt: item.reviewExcerpt,
+            reviewPublishedAt: item.reviewPublishedAt,
+          ),
+        )
+        .toList();
   }
 
   @override
   Future<List<CafeEntity>> getRecommendations(List<String> aspects) async {
     final models = await _datasource.getRecommendations(aspects);
-    return models.map((m) => m.toEntity()).toList();
+    return [
+      for (final item in models)
+        item.cafe.toEntity(
+          matchesAllCriteria: item.matchesAll,
+          criterionEvidence: item.evidence,
+        ),
+    ];
   }
 }
 
