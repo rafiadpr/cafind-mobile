@@ -5,6 +5,13 @@ import '../../domain/entities/cafe_entity.dart';
 part 'cafe_model.freezed.dart';
 part 'cafe_model.g.dart';
 
+typedef CafeSearchItemModel = ({
+  CafeModel cafe,
+  CafeSearchMatch? match,
+  String? reviewExcerpt,
+  DateTime? reviewPublishedAt,
+});
+
 /// Data model for a Cafe — mirrors the backend JSON response.
 /// Uses Freezed for immutability and json_serializable for JSON mapping.
 @freezed
@@ -76,7 +83,14 @@ abstract class AspectSentimentModel with _$AspectSentimentModel {
 
 extension CafeModelMapper on CafeModel {
   /// Maps this data model to the domain [CafeEntity].
-  CafeEntity toEntity() => CafeEntity(
+  CafeEntity toEntity({
+    CafeSearchMatch? searchMatch,
+    String? reviewExcerpt,
+    DateTime? reviewPublishedAt,
+    bool? matchesAllCriteria,
+    List<CafeCriterionEvidence> criterionEvidence = const [],
+  }) =>
+      CafeEntity(
         id: id,
         name: name,
         address: address,
@@ -89,6 +103,11 @@ extension CafeModelMapper on CafeModel {
         priceRange: priceRange,
         categories: categories,
         absa: absa.map((a) => a.toEntity()).toList(),
+        searchMatch: searchMatch,
+        reviewExcerpt: reviewExcerpt,
+        reviewPublishedAt: reviewPublishedAt,
+        matchesAllCriteria: matchesAllCriteria,
+        criterionEvidence: criterionEvidence,
       );
 }
 
