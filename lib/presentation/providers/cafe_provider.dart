@@ -17,6 +17,7 @@ final getCafeByIdUseCaseProvider = Provider((ref) {
 /// AsyncNotifier that fetches and holds the cafe list with pagination support.
 final cafeListProvider = AsyncNotifierProvider<CafeListNotifier, List<CafeEntity>>(
   CafeListNotifier.new,
+  retry: (_, _) => null,
 );
 
 /// Alias for compatibility with cafeListNotifierProvider naming
@@ -115,19 +116,22 @@ class CafeListNotifier extends AsyncNotifier<List<CafeEntity>> {
 }
 
 // --- Map Cafes Provider ---
-/// Dedicated provider for MapScreen that fetches up to 50 cafes
-/// to display rich markers across Kota Malang.
+/// Loads the cafes displayed on MapScreen.
 final mapCafesProvider = AsyncNotifierProvider<MapCafesNotifier, List<CafeEntity>>(
   MapCafesNotifier.new,
 );
 
 class MapCafesNotifier extends AsyncNotifier<List<CafeEntity>> {
+  static const _mapCafeLimit = 25;
+
   @override
   Future<List<CafeEntity>> build() async {
     try {
-      debugPrint('🗺️ [mapCafesProvider] Fetching cafes for map markers (limit: 50)...');
+      debugPrint(
+        '🗺️ [mapCafesProvider] Fetching cafes for map markers (limit: $_mapCafeLimit)...',
+      );
       final useCase = ref.read(getCafesUseCaseProvider);
-      final cafes = await useCase(page: 1, limit: 50);
+      final cafes = await useCase(page: 1, limit: _mapCafeLimit);
       debugPrint('✅ [mapCafesProvider] Successfully loaded ${cafes.length} cafes for map markers.');
       return cafes;
     } catch (e, stackTrace) {
@@ -137,7 +141,7 @@ class MapCafesNotifier extends AsyncNotifier<List<CafeEntity>> {
     }
   }
 
-  /// Refresh map markers.
+  /// Refresh map markers with a random selection of cafes.
   Future<void> refresh() async {
     debugPrint('🔄 [mapCafesProvider] Refreshing map cafes...');
     if (state.hasError || !state.hasValue) {
@@ -145,14 +149,13 @@ class MapCafesNotifier extends AsyncNotifier<List<CafeEntity>> {
     }
     try {
       final useCase = ref.read(getCafesUseCaseProvider);
-      final cafes = await useCase(page: 1, limit: 50);
+      final cafes = await useCase(page: 1, limit: _mapCafeLimit, shuffle: true);
       state = AsyncData(cafes);
       debugPrint('✅ [mapCafesProvider] Refresh complete with ${cafes.length} cafes.');
     } catch (e, stackTrace) {
       debugPrint('🛑 [mapCafesProvider.refresh] Refresh failed: $e');
       debugPrint('   StackTrace: $stackTrace');
       state = AsyncError(e, stackTrace);
-      rethrow;
     }
   }
 }

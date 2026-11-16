@@ -4,12 +4,14 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../domain/entities/cafe_entity.dart';
 import '../../providers/cafe_provider.dart';
+import '../../providers/language_provider.dart';
 import '../../widgets/review_chip.dart';
 import '../../widgets/star_rating.dart';
-import '../../widgets/cafe_load_state.dart';
+import '../../widgets/themed_map_tile_layer.dart';
 
 class CafeDetailScreen extends ConsumerWidget {
   final String cafeId;
@@ -20,44 +22,56 @@ class CafeDetailScreen extends ConsumerWidget {
     final cafeAsync = ref.watch(cafeDetailProvider(cafeId));
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.backgroundColor,
       body: cafeAsync.when(
         data: (cafe) => _CafeDetailBody(cafe: cafe),
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
-        error: (e, _) => CafeLoadState(
-          message: 'Detail cafe belum dapat dimuat. Periksa koneksi lalu coba lagi.',
-          onRetry: () => ref.invalidate(cafeDetailProvider(cafeId)),
+        error: (e, _) => Center(
+          child: Text(
+            'Error: $e',
+            style: const TextStyle(color: AppColors.error),
+          ),
         ),
       ),
     );
   }
 }
 
-class _CafeDetailBody extends StatelessWidget {
+class _CafeDetailBody extends ConsumerWidget {
   final CafeEntity cafe;
   const _CafeDetailBody({required this.cafe});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(stringsProvider);
+    final priceRange = cafe.priceRange?.trim();
+    final openingHours = (cafe.openingHours ?? '')
+        .split(RegExp(r'[;\r\n]+'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .join('\n');
+
     return CustomScrollView(
       slivers: [
         // ---- App Bar with mini-map / image ----
         SliverAppBar(
           expandedHeight: 260,
           pinned: true,
-          backgroundColor: AppColors.background,
+          backgroundColor: context.backgroundColor,
           flexibleSpace: FlexibleSpaceBar(
             background: _MiniMapHeader(cafe: cafe),
           ),
           leading: Padding(
             padding: const EdgeInsets.all(8),
             child: CircleAvatar(
-              backgroundColor: AppColors.surface.withValues(alpha: 0.85),
+              backgroundColor: context.surfaceColor.withValues(alpha: 0.95),
               child: IconButton(
-                icon: const Icon(Icons.arrow_back_rounded,
-                    color: AppColors.textPrimary),
+                icon: Icon(
+                  Icons.arrow_back_rounded,
+                  color: context.textPrimaryColor,
+                ),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ),
@@ -88,8 +102,10 @@ class _CafeDetailBody extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           '${cafe.reviewCount} reviews',
-                          style: const TextStyle(
-                              color: AppColors.textHint, fontSize: 12),
+                          style: TextStyle(
+                            color: context.textSecondaryColor,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -99,14 +115,19 @@ class _CafeDetailBody extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(Icons.location_on_rounded,
-                        color: AppColors.textHint, size: 15),
+                    Icon(
+                      Icons.location_on_rounded,
+                      color: context.textSecondaryColor,
+                      size: 15,
+                    ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         cafe.address,
-                        style: const TextStyle(
-                            color: AppColors.textSecondary, fontSize: 13),
+                        style: TextStyle(
+                          color: context.textSecondaryColor,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   ],
@@ -116,31 +137,48 @@ class _CafeDetailBody extends StatelessWidget {
 
                 // ---- Opening Hours & Price Range ----
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.access_time_rounded,
-                        color: AppColors.textHint, size: 15),
+                    Icon(
+                      Icons.access_time_rounded,
+                      color: context.textSecondaryColor,
+                      size: 15,
+                    ),
                     const SizedBox(width: 4),
-                    Text(
-                      (cafe.openingHours == null || cafe.openingHours!.isEmpty)
-                          ? '0'
-                          : cafe.openingHours!,
-                      style: const TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13),
+                    Expanded(
+                      child: Text(
+                        openingHours.isEmpty
+                            ? 'Jadwal belum tersedia'
+                            : openingHours,
+                        style: TextStyle(
+                          color: context.textSecondaryColor,
+                          fontSize: 13,
+                          height: 1.5,
+                        ),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.payments_rounded,
-                        color: AppColors.textHint, size: 15),
+                    Icon(
+                      Icons.payments_rounded,
+                      color: context.textSecondaryColor,
+                      size: 15,
+                    ),
                     const SizedBox(width: 4),
-                    Text(
-                      (cafe.priceRange == null || cafe.priceRange!.isEmpty)
-                          ? '0'
-                          : cafe.priceRange!,
-                      style: const TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13),
+                    Expanded(
+                      child: Text(
+                        priceRange == null || priceRange.isEmpty
+                            ? strings.priceUnavailable
+                            : priceRange,
+                        style: TextStyle(
+                          color: context.textSecondaryColor,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -154,13 +192,19 @@ class _CafeDetailBody extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: () async {
                       final url = Uri.parse(
-                          'https://www.google.com/maps/search/?api=1&query=${cafe.latitude},${cafe.longitude}');
+                        'https://www.google.com/maps/search/?api=1&query=${cafe.latitude},${cafe.longitude}',
+                      );
                       if (await canLaunchUrl(url)) {
-                        await launchUrl(url, mode: LaunchMode.externalApplication);
+                        await launchUrl(
+                          url,
+                          mode: LaunchMode.externalApplication,
+                        );
                       } else {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Could not open Google Maps')),
+                            const SnackBar(
+                              content: Text('Could not open Google Maps'),
+                            ),
                           );
                         }
                       }
@@ -169,7 +213,7 @@ class _CafeDetailBody extends StatelessWidget {
                     label: const Text('Arahkan di Google Maps'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.background,
+                      foregroundColor: AppColors.darkBackground,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -179,36 +223,46 @@ class _CafeDetailBody extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 20),
-                const Divider(color: AppColors.divider),
+                Divider(color: context.dividerColor),
                 const SizedBox(height: 20),
 
                 // ---- ABSA Results ----
                 if (cafe.absa.isNotEmpty) ...[
-                  Text('AI Sentiment Analysis',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    strings.sentimentAnalysis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 4),
                   Text(
-                    'Powered by IndoBERT — aspect-based analysis of real reviews',
-                    style: const TextStyle(
-                        color: AppColors.textHint, fontSize: 12),
+                    strings.sentimentAnalysisDescription,
+                    style: TextStyle(
+                      color: context.textSecondaryColor,
+                      fontSize: 12,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: cafe.absa
-                        .map((a) => ReviewChip(aspect: a))
-                        .toList(),
+                    children: [
+                      for (final aspect in cafe.absa)
+                        ReviewChip(
+                          aspect: aspect,
+                          label: strings.absaAspectLabel(aspect.aspect),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 20),
-                  const Divider(color: AppColors.divider),
+                  Divider(color: context.dividerColor),
                   const SizedBox(height: 20),
                 ],
 
                 // ---- Categories ----
                 if (cafe.categories.isNotEmpty) ...[
-                  Text('Categories',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'Categories',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -247,7 +301,9 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
       if (!serviceEnabled) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Tolong nyalakan GPS/Lokasi di HP kamu.')),
+            const SnackBar(
+              content: Text('Tolong nyalakan GPS/Lokasi di HP kamu.'),
+            ),
           );
         }
         return;
@@ -256,7 +312,8 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
       // 2. Request permission if not already granted
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission(); // THIS TRIGGERS THE POPUP
+        permission =
+            await Geolocator.requestPermission(); // THIS TRIGGERS THE POPUP
         if (permission == LocationPermission.denied) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -270,7 +327,11 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
       if (permission == LocationPermission.deniedForever) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Izin lokasi diblokir permanen. Buka setting HP untuk mengubahnya.')),
+            const SnackBar(
+              content: Text(
+                'Izin lokasi diblokir permanen. Buka setting HP untuk mengubahnya.',
+              ),
+            ),
           );
         }
         return;
@@ -279,12 +340,17 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
       // 3. Fetch the current high-accuracy position
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Mencari lokasi kamu...'), duration: Duration(seconds: 1)),
+          const SnackBar(
+            content: Text('Mencari lokasi kamu...'),
+            duration: Duration(seconds: 1),
+          ),
         );
       }
 
       final position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
       );
 
       final userLatLng = LatLng(position.latitude, position.longitude);
@@ -298,12 +364,10 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
 
       // Smoothly animate/move the map to the user's location
       _mapController.move(userLatLng, 15);
-
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-           SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -319,15 +383,13 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
           options: MapOptions(
             initialCenter: cafePoint,
             initialZoom: 16,
+            backgroundColor: context.backgroundColor,
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
           ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.cafind.cafind',
-            ),
+            const ThemedMapTileLayer(),
             MarkerLayer(
               markers: [
                 // 1. Cafe Location Marker
@@ -370,9 +432,12 @@ class _MiniMapHeaderState extends State<_MiniMapHeader> {
           right: 16,
           child: FloatingActionButton(
             mini: true,
-            backgroundColor: AppColors.surface,
+            backgroundColor: context.surfaceColor,
             onPressed: _fetchAndMoveToUserLocation,
-            child: const Icon(Icons.my_location_rounded, color: AppColors.primary),
+            child: const Icon(
+              Icons.my_location_rounded,
+              color: AppColors.primary,
+            ),
           ),
         ),
       ],
