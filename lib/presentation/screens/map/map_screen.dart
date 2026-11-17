@@ -8,6 +8,8 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/router/app_router.dart';
 import '../../providers/cafe_provider.dart';
+import '../../providers/language_provider.dart';
+import '../../widgets/themed_map_tile_layer.dart';
 
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key});
@@ -31,7 +33,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     });
 
     try {
-      // 1. Cek apakah layanan lokasi aktif
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (mounted) {
@@ -46,7 +47,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         return;
       }
 
-      // 2. Cek status izin lokasi
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -79,7 +79,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         return;
       }
 
-      // 3. Ambil koordinat terkini pengguna
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
@@ -94,7 +93,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         });
       }
 
-      // 4. Gerakkan kamera peta ke titik pengguna
       _mapController.move(userLatLng, 15.0);
     } catch (e, stackTrace) {
       debugPrint('Error getting user location: $e\n$stackTrace');
@@ -114,53 +112,46 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Watch dedicated mapCafesProvider (loads up to 50 cafes with coordinates)
     final cafesAsync = ref.watch(mapCafesProvider);
+    final strings = ref.watch(stringsProvider);
+    final controlColor = context.isDarkMode
+        ? AppColors.primary
+        : AppColors.accent;
+    final controlStyle =
+        IconButton.styleFrom(
+          minimumSize: const Size.square(48),
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.standard,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          foregroundColor: controlColor,
+          backgroundColor: context.surfaceColor.withValues(alpha: 0.95),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ).copyWith(
+          side: WidgetStateBorderSide.resolveWith((states) {
+            final focused = states.contains(WidgetState.focused);
+            return BorderSide(
+              color: focused ? controlColor : context.borderColor,
+              width: focused ? 2 : 1,
+            );
+          }),
+        );
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.backgroundColor,
       body: Stack(
         children: [
           FlutterMap(
             mapController: _mapController,
-            options: const MapOptions(
+            options: MapOptions(
               initialCenter: _malangCenter,
               initialZoom: 13.0,
-              backgroundColor: AppColors.background,
+              backgroundColor: context.backgroundColor,
             ),
             children: [
-              // OpenStreetMap dark tile layer
-              ColorFiltered(
-                colorFilter: const ColorFilter.matrix([
-                  -1,
-                  0,
-                  0,
-                  0,
-                  255,
-                  0,
-                  -1,
-                  0,
-                  0,
-                  255,
-                  0,
-                  0,
-                  -1,
-                  0,
-                  255,
-                  0,
-                  0,
-                  0,
-                  1,
-                  0,
-                ]),
-                child: TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.cafind.cafind',
-                  maxZoom: 19,
-                ),
-              ),
+              const ThemedMapTileLayer(),
 
-              // Cafe markers (30–50 pins rendered smoothly)
               cafesAsync.when(
                 data: (cafes) => MarkerLayer(
                   markers: cafes
@@ -180,11 +171,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             top: 24,
                           ),
                           rotate: true,
-                          child: _CafeMapMarker(
-                            name: cafe.name,
-                            rating: cafe.rating,
-                            onTap: () =>
-                                context.push(AppRoutes.cafeDetailPath(cafe.id)),
+                          child: Semantics(
+                            identifier: 'map-marker-${cafe.id}',
+                            child: _CafeMapMarker(
+                              name: cafe.name,
+                              rating: cafe.rating,
+                              onTap: () => context.push(
+                                AppRoutes.cafeDetailPath(cafe.id),
+                              ),
+                            ),
                           ),
                         ),
                       )
@@ -194,7 +189,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 error: (_, _) => const MarkerLayer(markers: []),
               ),
 
-              // User location marker (User Location Pin)
               if (_userLocation != null)
                 MarkerLayer(
                   markers: [
@@ -243,7 +237,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             ],
           ),
 
-          // Loading bar at top
           if (cafesAsync.isLoading)
             const Positioned(
               top: 0,
@@ -256,123 +249,104 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               ),
             ),
 
-          // Top overlay: title + counter + refresh + recenter
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.map_rounded,
-                          color: AppColors.primary,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Cafe Map',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        cafesAsync.maybeWhen(
-                          data: (cafes) => Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '${cafes.length} Kafe',
-                                style: const TextStyle(
-                                  color: AppColors.primary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.surfaceColor.withValues(alpha: 0.95),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.map_rounded,
+                            color: AppColors.primary,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Cafe Map',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          cafesAsync.maybeWhen(
+                            data: (cafes) => Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.2,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${cafes.length} Kafe',
+                                  style: const TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ),
+                            orElse: () => const SizedBox.shrink(),
                           ),
-                          orElse: () => const SizedBox.shrink(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-
-                  // Refresh button for map
-                  GestureDetector(
-                    onTap: () => ref.read(mapCafesProvider.notifier).refresh(),
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: const Icon(
-                        Icons.refresh_rounded,
-                        color: AppColors.primary,
-                        size: 20,
+                        ],
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
 
-                  // Recenter button (My Location)
-                  Tooltip(
-                    message: 'Lokasi Saya',
-                    child: GestureDetector(
-                      key: const Key('my_location_button'),
-                      onTap: _isLocating ? null : _fetchAndCenterUserLocation,
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: AppColors.surface.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: _isLocating
-                            ? const Center(
-                                child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              )
-                            : const Icon(
-                                Icons.my_location_rounded,
-                                color: AppColors.primary,
-                                size: 20,
-                              ),
-                      ),
+                  Semantics(
+                    identifier: 'map-refresh',
+                    child: IconButton.outlined(
+                      tooltip: strings.refreshMap,
+                      style: controlStyle,
+                      iconSize: 20,
+                      onPressed: () =>
+                          ref.read(mapCafesProvider.notifier).refresh(),
+                      icon: const Icon(Icons.refresh_rounded),
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    key: const Key('my_location_button'),
+                    tooltip: strings.myLocation,
+                    style: controlStyle,
+                    iconSize: 20,
+                    onPressed: _isLocating ? null : _fetchAndCenterUserLocation,
+                    icon: _isLocating
+                        ? SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: controlColor,
+                            ),
+                          )
+                        : const Icon(Icons.my_location_rounded),
                   ),
                 ],
               ),
             ),
           ),
 
-          // Error toast banner if loading fails
           if (cafesAsync.hasError)
             Positioned(
               bottom: 24,
@@ -384,7 +358,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.surface.withValues(alpha: 0.95),
+                  color: context.surfaceColor.withValues(alpha: 0.95),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.error),
                 ),
@@ -399,8 +373,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     Expanded(
                       child: Text(
                         'Gagal memuat titik kafe di peta.',
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: context.textPrimaryColor,
                           fontSize: 13,
                         ),
                       ),
@@ -467,9 +441,9 @@ class _CafeMapMarker extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.surface.withValues(alpha: 0.95),
+                  color: context.surfaceColor.withValues(alpha: 0.95),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -479,8 +453,8 @@ class _CafeMapMarker extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: context.textPrimaryColor,
                         fontSize: 11,
                         height: 1.2,
                         fontWeight: FontWeight.w600,
@@ -497,8 +471,8 @@ class _CafeMapMarker extends StatelessWidget {
                         const SizedBox(width: 3),
                         Text(
                           rating.toStringAsFixed(1),
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
+                          style: TextStyle(
+                            color: context.textPrimaryColor,
                             fontSize: 10,
                             height: 1.2,
                           ),
