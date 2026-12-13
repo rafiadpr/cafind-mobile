@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "555128683022-rg6itc2ocjiqp03ehpridh3oe36id633.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cafind.cafind",
+            "certificate_hash": "25d4ccb2aa64949887888f3c22137259f4cad16b"
+          }
+        },
+        {
           "client_id": "555128683022-olbv4ib2siaknngn9fmjdvdtkl8icmji.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -29,6 +37,13 @@
             {
               "client_id": "555128683022-olbv4ib2siaknngn9fmjdvdtkl8icmji.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "555128683022-6567l5c06ehu53f8lrtigjvj20kgg7h0.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.cafind.cafind"
+              }
             }
           ]
         }
@@ -58,6 +73,13 @@
             {
               "client_id": "555128683022-olbv4ib2siaknngn9fmjdvdtkl8icmji.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "555128683022-6567l5c06ehu53f8lrtigjvj20kgg7h0.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.cafind.cafind"
+              }
             }
           ]
         }
