@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../constants/api_endpoints.dart';
 import '../errors/failures.dart';
 
@@ -10,7 +11,9 @@ class DioClient {
   late final Dio _dio;
 
   DioClient() {
-    debugPrint('🚀 [DioClient] Initializing HTTP client with Base URL: ${ApiEndpoints.baseUrl}');
+    debugPrint(
+      '🚀 [DioClient] Initializing HTTP client with Base URL: ${ApiEndpoints.baseUrl}',
+    );
     _dio = Dio(
       BaseOptions(
         baseUrl: ApiEndpoints.baseUrl,
@@ -27,8 +30,8 @@ class DioClient {
     );
 
     _dio.interceptors.addAll([
-      _LoggingInterceptor(),
       _AutoFallbackInterceptor(_dio),
+      _LoggingInterceptor(),
     ]);
   }
 
@@ -37,7 +40,9 @@ class DioClient {
   /// Maps DioException to a typed [Failure] for clean error propagation.
   static Failure handleDioError(DioException e) {
     final fullUrl = e.requestOptions.uri.toString();
-    debugPrint('⚠️ [DioClient.handleDioError] Exception caught for URL: $fullUrl');
+    debugPrint(
+      '⚠️ [DioClient.handleDioError] Exception caught for URL: $fullUrl',
+    );
     debugPrint('   Type: ${e.type}');
     debugPrint('   Message: ${e.message}');
     if (e.error != null) {
@@ -57,7 +62,8 @@ class DioClient {
         return const ConnectionFailure();
       case DioExceptionType.badResponse:
         final statusCode = e.response?.statusCode;
-        final message = e.response?.data?['detail'] ?? e.message ?? 'Server error';
+        final message =
+            e.response?.data?['detail'] ?? e.message ?? 'Server error';
         return ServerFailure(message.toString(), statusCode: statusCode);
       default:
         return NetworkFailure(e.message ?? 'Network error occurred');
@@ -65,133 +71,69 @@ class DioClient {
   }
 }
 
-/// Automatically tests alternative candidate Base URLs (LAN IP, Emulator 10.0.2.2, localhost)
-/// if the primary Base URL fails with a connection timeout or network error.
-/// Probes the current server first before attempting any candidate fallback.
+/// Recovers each eligible request once; discovery is shared across callers.
 class _AutoFallbackInterceptor extends Interceptor {
   final Dio _dio;
-  bool _isProbingOrSwitching = false;
+  static const _retried = 'cafind.connectionRetried';
 
   _AutoFallbackInterceptor(this._dio);
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    if (!options.path.startsWith('http')) {
+    if (!Uri.parse(options.path).hasScheme) {
       options.baseUrl = ApiEndpoints.baseUrl;
     }
     handler.next(options);
   }
 
   @override
-  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
-    final isConnectionError = err.type == DioExceptionType.connectionError ||
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    final request = err.requestOptions;
+    final connectionFailed =
+        err.type == DioExceptionType.connectionError ||
         err.type == DioExceptionType.connectionTimeout;
-
-    // Only handle connection errors, and prevent re-entry loops
-    if (!isConnectionError || _isProbingOrSwitching) {
+    // Retry reads and read-only POST APIs, never arbitrary mutations.
+    final safeToRetry =
+        request.method == 'GET' ||
+        request.method == 'HEAD' ||
+        (request.method == 'POST' &&
+            [
+              ApiEndpoints.search,
+              ApiEndpoints.recommend,
+              ApiEndpoints.cafeNotificationSuggestion,
+            ].contains(request.path));
+    if (!connectionFailed ||
+        !safeToRetry ||
+        request.extra[_retried] == true ||
+        Uri.parse(request.path).hasScheme ||
+        request.cancelToken?.isCancelled == true) {
       return handler.next(err);
     }
 
-    final fullUrl = err.requestOptions.uri.toString();
-    final currentBase = ApiEndpoints.baseUrl;
-
-    // 1. Log the root cause and inner error before probing
-    debugPrint('🛑 [DioClient] Primary request failed: ${err.requestOptions.method} $fullUrl');
-    debugPrint('   Type: ${err.type}');
-    debugPrint('   Message: ${err.message}');
-    debugPrint('   Inner Error: ${err.error}');
-    if (err.response != null) {
-      debugPrint('   Status: ${err.response?.statusCode}');
-    }
-    debugPrint('   Current Base URL: $currentBase');
-
-    _isProbingOrSwitching = true;
-
     try {
-      // 2. Health check on the CURRENT Base URL first!
-      // If currentBase actually responds to /health, the server is NOT down or wrong IP.
-      // Do NOT switch to other candidates if currentBase is responsive.
-      final isCurrentServerAlive = await _probeHost(currentBase, timeoutSeconds: 3);
-      if (isCurrentServerAlive) {
-        debugPrint('ℹ️ [DioClient] Current server ($currentBase) is verified ALIVE & reachable.');
-        debugPrint('   The error was not an invalid host, but request latency / processing timeout.');
-        debugPrint('   Retrying original request once on $currentBase...');
-
-        try {
-          final retryResponse = await _replayRequest(err);
-          debugPrint('✅ [DioClient] Retry on current server succeeded!');
-          return handler.resolve(retryResponse);
-        } catch (retryErr) {
-          debugPrint('⚠️ [DioClient] Retry on current server also failed: $retryErr');
-          return handler.next(err);
-        }
+      // Another failed request may already have switched the active backend.
+      final target = request.baseUrl != ApiEndpoints.baseUrl
+          ? ApiEndpoints.baseUrl
+          : await ApiEndpoints.discoverWorkingBaseUrl();
+      if (target == null || request.cancelToken?.isCancelled == true) {
+        return handler.next(err);
       }
-
-      // 3. Current host is truly unreachable — probe fallback candidates in parallel
-      debugPrint('🔍 [DioClient] Current host ($currentBase) is unreachable. Probing candidate Base URLs in parallel...');
-      final discoveredBase = await ApiEndpoints.discoverWorkingBaseUrl(
-        timeout: const Duration(seconds: 2),
-      );
-
-      if (discoveredBase != null && discoveredBase != currentBase) {
-        debugPrint('✅ [DioClient] Candidate $discoveredBase responded 200 OK! Switching active Base URL.');
-        _dio.options.baseUrl = discoveredBase;
-
-        try {
-          final response = await _replayRequest(err);
-          debugPrint('✅ [DioClient] Successfully recovered request using $discoveredBase!');
-          return handler.resolve(response);
-        } catch (replayErr) {
-          debugPrint('⚠️ [DioClient] Request replay failed on new host $discoveredBase: $replayErr');
-        }
-      } else {
-        debugPrint('❌ [DioClient] All candidate Base URLs unreachable. Retaining original Base URL ($currentBase).');
-      }
-    } finally {
-      _isProbingOrSwitching = false;
-    }
-
-
-    return handler.next(err);
-  }
-
-  Future<bool> _probeHost(String baseUrl, {int timeoutSeconds = 3}) async {
-    try {
-      final probeDio = Dio(
-        BaseOptions(
-          connectTimeout: Duration(seconds: timeoutSeconds),
-          receiveTimeout: Duration(seconds: timeoutSeconds),
+      _dio.options.baseUrl = target;
+      final response = await _dio.fetch<dynamic>(
+        request.copyWith(
+          baseUrl: target,
+          extra: {...request.extra, _retried: true},
         ),
       );
-      final resp = await probeDio.get<dynamic>('$baseUrl/health');
-      return resp.statusCode == 200;
+      return handler.resolve(response);
+    } on DioException catch (retryError) {
+      return handler.next(retryError);
     } catch (_) {
-      return false;
+      return handler.next(err);
     }
-  }
-
-  Future<Response<dynamic>> _replayRequest(DioException err) {
-    var path = err.requestOptions.path;
-    if (path.startsWith('http')) {
-      final oldUri = Uri.parse(path);
-      path = oldUri.path;
-    }
-
-    final newOptions = Options(
-      method: err.requestOptions.method,
-      headers: err.requestOptions.headers,
-      responseType: err.requestOptions.responseType,
-      contentType: err.requestOptions.contentType,
-      receiveTimeout: err.requestOptions.receiveTimeout,
-      sendTimeout: err.requestOptions.sendTimeout,
-    );
-
-    return _dio.request<dynamic>(
-      path,
-      data: err.requestOptions.data,
-      queryParameters: err.requestOptions.queryParameters,
-      options: newOptions,
-    );
   }
 }
 
@@ -199,11 +141,13 @@ class _AutoFallbackInterceptor extends Interceptor {
 class _LoggingInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    debugPrint('🌐 [DIO Request] --> ${options.method.toUpperCase()} ${options.uri}');
+    debugPrint(
+      '🌐 [DIO Request] --> ${options.method.toUpperCase()} ${options.uri}',
+    );
     if (options.queryParameters.isNotEmpty) {
       debugPrint('   Query Params: ${options.queryParameters}');
     }
-    if (options.data != null) {
+    if (options.data != null && options.path != ApiEndpoints.cafeNotificationSuggestion) {
       debugPrint('   Request Body: ${options.data}');
     }
     handler.next(options);
@@ -211,7 +155,9 @@ class _LoggingInterceptor extends Interceptor {
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    debugPrint('✅ [DIO Response] <-- [${response.statusCode}] ${response.requestOptions.uri}');
+    debugPrint(
+      '✅ [DIO Response] <-- [${response.statusCode}] ${response.requestOptions.uri}',
+    );
     debugPrint('   Response Body: ${response.data}');
     handler.next(response);
   }
@@ -221,6 +167,9 @@ class _LoggingInterceptor extends Interceptor {
     final statusCode = err.response?.statusCode ?? 'NO_RESPONSE';
     debugPrint('❌ [DIO Error] <-- [$statusCode] ${err.requestOptions.uri}');
     debugPrint('   Error Type: ${err.type}');
+    if (err.requestOptions.path == ApiEndpoints.cafeNotificationSuggestion) {
+      return handler.next(err);
+    }
     debugPrint('   Error Message: ${err.message}');
     if (err.error != null) {
       debugPrint('   Inner Error: ${err.error}');
@@ -231,7 +180,6 @@ class _LoggingInterceptor extends Interceptor {
     handler.next(err);
   }
 }
-
 
 // --- Riverpod Provider ---
 /// Global provider for the DioClient. Inject this into all remote datasources.

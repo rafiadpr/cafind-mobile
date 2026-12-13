@@ -8,7 +8,7 @@ class ReviewEntity extends Equatable {
   final String text;
   final double rating;
   final DateTime publishedAt;
-  final List<String> aspects; // Aspects extracted by IndoBERT
+  final List<String> aspects;
 
   const ReviewEntity({
     required this.id,
