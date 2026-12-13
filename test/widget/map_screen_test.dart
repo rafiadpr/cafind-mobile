@@ -103,6 +103,19 @@ void main() {
       expect(find.byIcon(Icons.my_location_rounded), findsOneWidget);
     });
 
+    testWidgets('map controls have labels and 48 dp touch targets', (tester) async {
+      await tester.pumpWidget(_testApp());
+      await tester.pump();
+
+      final refresh = find.widgetWithIcon(IconButton, Icons.refresh_rounded);
+      final location = find.widgetWithIcon(IconButton, Icons.my_location_rounded);
+      expect(tester.widget<IconButton>(refresh).tooltip, 'Perbarui kafe di peta');
+      expect(tester.widget<IconButton>(location).tooltip, 'Lokasi Saya');
+      for (final button in [refresh, location]) {
+        expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+      }
+    });
+
     testWidgets('TC-17: tapping recenter when GPS disabled shows warning snackbar', (tester) async {
       when(() => mockGeolocatorPlatform.isLocationServiceEnabled())
           .thenAnswer((_) async => false);
