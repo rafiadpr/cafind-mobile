@@ -2,12 +2,24 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../domain/entities/cafe_entity.dart';
 
+String _reviewDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/'
+    '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
 /// Reusable card widget for displaying a cafe in list and search results.
 class CafeCard extends StatelessWidget {
   final CafeEntity cafe;
   final VoidCallback onTap;
+  final bool showTopAspect;
+  final String? matchLabel;
 
-  const CafeCard({super.key, required this.cafe, required this.onTap});
+  const CafeCard({
+    super.key,
+    required this.cafe,
+    required this.onTap,
+    this.showTopAspect = true,
+    this.matchLabel,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +125,7 @@ class CafeCard extends StatelessWidget {
                         ),
 
                         // Show top positive ABSA aspect if available
-                        if (cafe.absa.isNotEmpty) ...[
+                        if (showTopAspect && cafe.absa.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           _TopAspectBadge(
                             aspect: cafe.absa
@@ -129,6 +141,50 @@ class CafeCard extends StatelessWidget {
                         ],
                       ],
                     ),
+                    if (matchLabel case final label?) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: context.textPrimaryColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (cafe.reviewExcerpt case final excerpt?)
+                        Text(
+                          '“$excerpt”',
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: context.textSecondaryColor,
+                            fontSize: 12,
+                          ),
+                        ),
+                      if (cafe.reviewPublishedAt?.toLocal() case final date?)
+                        Text(
+                          _reviewDate(date),
+                          style: TextStyle(
+                            color: context.textSecondaryColor,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                    for (final evidence in cafe.criterionEvidence) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '${evidence.criterion} · ${_reviewDate(evidence.publishedAt.toLocal())}',
+                        style: TextStyle(
+                          color: context.textPrimaryColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '“${evidence.excerpt}”',
+                        style: TextStyle(color: context.textSecondaryColor, fontSize: 12),
+                      ),
+                    ],
                   ],
                 ),
               ),

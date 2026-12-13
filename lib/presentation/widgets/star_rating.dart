@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_colors.dart';
+
+import '../../core/constants/app_colors.dart';
 
 /// Displays a star rating row with support for half-stars.
 class StarRating extends StatelessWidget {
@@ -26,9 +27,13 @@ class StarRating extends StatelessWidget {
             half
                 ? Icons.star_half_rounded
                 : filled
-                    ? Icons.star_rounded
-                    : Icons.star_outline_rounded,
-            color: (filled || half) ? AppColors.starFilled : AppColors.starEmpty,
+                ? Icons.star_rounded
+                : Icons.star_outline_rounded,
+            color: (filled || half)
+                ? Theme.of(context).colorScheme.primary
+                : (context.isDarkMode
+                      ? AppColors.starEmpty
+                      : AppColors.starEmptyLight),
             size: size,
           );
         }),
@@ -36,7 +41,7 @@ class StarRating extends StatelessWidget {
         Text(
           rating.toStringAsFixed(1),
           style: TextStyle(
-            color: AppColors.textPrimary,
+            color: context.textPrimaryColor,
             fontSize: size * 0.8,
             fontWeight: FontWeight.w600,
           ),
