@@ -1,143 +1,136 @@
 import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-/// Cafind API Endpoint Constants
-///
-/// Base URL configuration:
-/// - Physical device (via Wi-Fi / Local Area Network):
-///   Connects to the host computer's LAN IP: `http://192.168.0.42:8000`.
-/// - Android Physical Device (via USB adb reverse):
-///   Connects to localhost: `http://127.0.0.1:8000` (zero latency, bypasses router/firewalls).
-/// - Android Emulator:
-///   Connects via the emulator loopback alias: `http://10.0.2.2:8000`.
-/// - Web / Desktop / iOS Simulator:
-///   Connects to localhost: `http://127.0.0.1:8000`.
-/// - Custom override via CLI flag:
-///   `flutter run --dart-define=API_BASE_URL=http://<YOUR_IP>:8000`
+/// Development uses ADB reverse (stable localhost), or addresses supplied by
+/// scripts/run-mobile.ps1. No developer-specific LAN addresses belong here.
 class ApiEndpoints {
   ApiEndpoints._();
 
-  /// Optional compile-time environment variable:
-  /// `--dart-define=API_BASE_URL=http://192.168.0.42:8000`
-  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const _envCandidates = String.fromEnvironment('API_CANDIDATE_URLS');
+  static const defaultPort = '8000';
+  static const localhostBaseUrl = 'http://127.0.0.1:$defaultPort';
+  static const emulatorBaseUrl = 'http://10.0.2.2:$defaultPort';
+  static String? _runtimeBaseUrl;
+  static Future<String?>? _discovery;
 
-  /// Host machine local LAN IP.
-  /// Current active Wi-Fi IP is 192.168.0.42.
-  /// If your Wi-Fi changes, update this string or pass `--dart-define=API_BASE_URL=...`.
-  static const String hostLanIp = '192.168.0.42';
-  static const String defaultPort = '8000';
+  static String get baseUrl =>
+      _runtimeBaseUrl ??
+      (_envBaseUrl.isNotEmpty ? _envBaseUrl : localhostBaseUrl);
 
-  /// Android emulator loopback address (maps to 127.0.0.1 on the development machine)
-  static const String emulatorBaseUrl = 'http://10.0.2.2:$defaultPort';
+  static List<String> get candidateBaseUrls => <String>{
+    ?_runtimeBaseUrl,
+    if (_envBaseUrl.isNotEmpty) _envBaseUrl,
+    ..._envCandidates.split(',').where((url) => url.trim().isNotEmpty),
+    if (_envBaseUrl.isEmpty && _envCandidates.isEmpty) ...[
+      localhostBaseUrl,
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+        emulatorBaseUrl,
+    ],
+  }.map((url) => url.trim().replaceFirst(RegExp(r'/+$'), '')).toSet().toList();
 
-  /// Physical device base URL pointing to host machine's local Wi-Fi / LAN IP
-  static const String physicalDeviceBaseUrl = 'http://$hostLanIp:$defaultPort';
-
-  /// Localhost base URL for Web, Desktop, and Physical Device with `adb reverse tcp:8000 tcp:8000`
-  static const String localhostBaseUrl = 'http://127.0.0.1:$defaultPort';
-
-  /// Candidate URLs to automatically probe in parallel when detecting the active server
-  static List<String> get candidateBaseUrls {
-    final list = <String>[
-      if (_runtimeBaseUrl != null && _runtimeBaseUrl!.isNotEmpty) _runtimeBaseUrl!,
-      if (_envBaseUrl.isNotEmpty) _envBaseUrl,
-      localhostBaseUrl,                   // http://127.0.0.1:8000 (ADB reverse / direct USB)
-      physicalDeviceBaseUrl,              // http://192.168.0.42:8000 (Current Wi-Fi LAN)
-      'http://192.168.0.236:$defaultPort',  // Home Wi-Fi alternate IP
-      emulatorBaseUrl,                    // http://10.0.2.2:8000 (Android Emulator)
-      'http://172.20.10.4:$defaultPort',  // Mobile Hotspot IP
-      'http://192.168.18.20:$defaultPort', // LAN Rumah
-      'http://192.168.68.143:$defaultPort' // IP Kampus
-    ];
-    return list.toSet().toList();
+  /// All callers await the same discovery, including concurrent failed requests.
+  static Future<String?> discoverWorkingBaseUrl({
+    Duration timeout = const Duration(seconds: 3),
+  }) async {
+    if (_discovery != null) return _discovery!;
+    final future = _discover(timeout);
+    _discovery = future;
+    try {
+      return await future;
+    } finally {
+      _discovery = null;
+    }
   }
 
-  /// Concurrently tests candidate Base URLs via `/health` with a fast timeout.
-  /// Sets and returns the first responding candidate Base URL immediately.
-  static Future<String?> discoverWorkingBaseUrl({
-    Duration timeout = const Duration(milliseconds: 1500),
-  }) async {
-    final candidates = candidateBaseUrls;
-    debugPrint('🔎 [ApiEndpoints] Probing ${candidates.length} candidates in parallel: $candidates');
-
+  static Future<String?> _discover(Duration timeout) async {
+    final preferred =
+        _runtimeBaseUrl ?? (_envBaseUrl.isEmpty ? null : _envBaseUrl);
+    if (preferred != null && await _probeCandidate(preferred, timeout)) {
+      setBaseUrl(preferred);
+      return baseUrl;
+    }
+    final candidates = candidateBaseUrls.where((url) => url != preferred).toList();
+    if (candidates.isEmpty) return null;
+    debugPrint(
+      '[ApiEndpoints] Probing ${candidates.length} candidates: $candidates',
+    );
     final completer = Completer<String?>();
     var pending = candidates.length;
-
     for (final candidate in candidates) {
-      _probeCandidate(candidate, timeout).then((isHealthy) {
-        if (isHealthy && !completer.isCompleted) {
-          debugPrint('🎯 [ApiEndpoints] Auto-detected working backend: $candidate');
-          setBaseUrl(candidate);
-          completer.complete(candidate);
-        } else {
-          pending--;
-          if (pending == 0 && !completer.isCompleted) {
-            debugPrint('⚠️ [ApiEndpoints] No candidate responded within ${timeout.inMilliseconds}ms. Retaining: $baseUrl');
+      unawaited(
+        _probeCandidate(candidate, timeout).then((healthy) {
+          if (healthy && !completer.isCompleted) {
+            setBaseUrl(candidate);
+            completer.complete(candidate);
+          }
+          if (--pending == 0 && !completer.isCompleted) {
+            debugPrint(
+              '[ApiEndpoints] Backend unreachable. Run scripts/run-mobile.ps1 '
+              'to configure ADB, or use -Connection lan on the same network.',
+            );
             completer.complete(null);
           }
-        }
-      }).catchError((_) {
-        pending--;
-        if (pending == 0 && !completer.isCompleted) {
-          completer.complete(null);
-        }
-      });
+        }),
+      );
     }
-
     return completer.future;
   }
 
-  static Future<bool> _probeCandidate(String candidateUrl, Duration timeout) async {
+  static Future<bool> _probeCandidate(String url, Duration timeout) async {
+    if (!_isValidOrigin(url)) return false;
+    url = url.trim().replaceFirst(RegExp(r'/+$'), '');
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: timeout,
+        receiveTimeout: timeout,
+        sendTimeout: timeout,
+      ),
+    );
     try {
-      final dio = Dio(
-        BaseOptions(
-          connectTimeout: timeout,
-          receiveTimeout: timeout,
-        ),
-      );
-      final resp = await dio.get<dynamic>('$candidateUrl/health');
-      return resp.statusCode == 200;
+      final response = await dio.get<dynamic>('$url/health').timeout(timeout);
+      final data = response.data;
+      return response.statusCode == 200 &&
+          data is Map &&
+          data['status'] == 'ok' &&
+          data['service'] == 'cafind-api';
     } catch (_) {
       return false;
+    } finally {
+      dio.close(force: true);
     }
   }
 
-  /// Runtime override if changed dynamically during an app session
-  static String? _runtimeBaseUrl;
+  static bool _isValidOrigin(String url) {
+    final uri = Uri.tryParse(url.trim());
+    return uri != null &&
+        uri.hasAuthority &&
+        uri.host.isNotEmpty &&
+        ['http', 'https'].contains(uri.scheme) &&
+        !uri.hasQuery &&
+        !uri.hasFragment &&
+        uri.userInfo.isEmpty &&
+        (uri.path.isEmpty || uri.path == '/');
+  }
 
-  /// Allows dynamically updating the base URL at runtime (e.g. from developer settings)
   static void setBaseUrl(String url) {
-    _runtimeBaseUrl = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
-    debugPrint('🔧 [ApiEndpoints] Base URL updated to: $_runtimeBaseUrl');
+    if (!_isValidOrigin(url)) {
+      throw ArgumentError.value(
+        url,
+        'url',
+        'Expected an HTTP(S) server origin',
+      );
+    }
+    _runtimeBaseUrl = url.trim().replaceFirst(RegExp(r'/+$'), '');
+    debugPrint('[ApiEndpoints] Active backend: $_runtimeBaseUrl');
   }
 
-
-  /// Active Base URL with priority:
-  /// 1. Runtime override (if set)
-  /// 2. Compile-time `--dart-define=API_BASE_URL` (if provided)
-  /// 3. Web/desktop localhost if kIsWeb
-  /// 4. Default: host machine LAN IP for physical device testing
-  static String get baseUrl {
-    if (_runtimeBaseUrl != null && _runtimeBaseUrl!.isNotEmpty) {
-      return _runtimeBaseUrl!;
-    }
-    if (_envBaseUrl.isNotEmpty) {
-      return _envBaseUrl;
-    }
-    if (kIsWeb) {
-      return localhostBaseUrl;
-    }
-    // Default fallback: physical device LAN IP
-    return physicalDeviceBaseUrl;
-  }
-
-  // Cafe endpoints
-  static const String cafes = '/api/v1/cafes';
+  static const cafes = '/api/v1/cafes';
+  static const cafeNotificationSuggestion = '$cafes/notification-suggestion';
   static String cafeDetail(String id) => '/api/v1/cafes/$id';
-
-  // ML-powered endpoints
-  static const String search = '/api/v1/search';          // Semantic search (SBERT)
-  static const String recommend = '/api/v1/recommend';    // ABSA-based recommendation
-  static const String reviews = '/api/v1/reviews';
+  static const search = '/api/v1/search';
+  static const recommend = '/api/v1/recommend';
+  static const reviews = '/api/v1/reviews';
 }

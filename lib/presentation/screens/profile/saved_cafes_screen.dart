@@ -5,8 +5,11 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
-import '../../providers/dummy_cafe_provider.dart';
+import '../../../core/router/app_router.dart';
+import '../../providers/cafe_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/saved_cafes_provider.dart';
 
@@ -17,10 +20,6 @@ class SavedCafesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final savedIds = ref.watch(savedCafesProvider);
-    final allCafes = ref.watch(dummyCafesProvider);
-
-    // Filter dummy cafes to only show saved ones
-    final savedCafes = allCafes.where((c) => savedIds.contains(c.id)).toList();
 
     return Scaffold(
       backgroundColor: context.backgroundColor,
@@ -30,7 +29,7 @@ class SavedCafesScreen extends ConsumerWidget {
         foregroundColor: context.textPrimaryColor,
         elevation: 0,
       ),
-      body: savedCafes.isEmpty
+      body: savedIds.isEmpty
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -51,45 +50,85 @@ class SavedCafesScreen extends ConsumerWidget {
             )
           : ListView.separated(
               padding: const EdgeInsets.all(16),
-              itemCount: savedCafes.length,
+              itemCount: savedIds.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, i) {
-                final cafe = savedCafes[i];
-                return ListTile(
-                  tileColor: context.surfaceElevatedColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: context.borderColor),
-                  ),
-                  leading: const Icon(
-                    Icons.local_cafe_rounded,
-                    color: AppColors.primary,
-                  ),
-                  title: Text(
-                    cafe.name,
-                    style: TextStyle(
-                      color: context.textPrimaryColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    cafe.address,
-                    style: TextStyle(color: context.textSecondaryColor),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(
-                      Icons.bookmark_rounded,
-                      color: AppColors.primary,
-                    ),
-                    onPressed: () =>
-                        ref.read(savedCafesProvider.notifier).toggle(cafe.id),
-                    tooltip: strings.removeSavedCafe,
-                  ),
-                );
-              },
+              itemBuilder: (context, i) => _SavedCafeTile(
+                key: ValueKey(savedIds[i]),
+                cafeId: savedIds[i],
+              ),
             ),
+    );
+  }
+}
+
+class _SavedCafeTile extends ConsumerWidget {
+  const _SavedCafeTile({super.key, required this.cafeId});
+
+  final String cafeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cafe = ref.watch(cafeDetailProvider(cafeId));
+    final strings = ref.watch(stringsProvider);
+    final removeButton = IconButton(
+      icon: const Icon(Icons.bookmark_rounded, color: AppColors.primary),
+      tooltip: strings.removeSavedCafe,
+      onPressed: () => ref.read(savedCafesProvider.notifier).toggle(cafeId),
+    );
+
+    return ListTile(
+      tileColor: context.surfaceElevatedColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: context.borderColor),
+      ),
+      leading: Icon(
+        cafe.hasError ? Icons.error_outline_rounded : Icons.local_cafe_rounded,
+        color: cafe.hasError ? AppColors.error : AppColors.primary,
+      ),
+      title: Text(
+        cafe.when(
+          data: (value) => value.name,
+          loading: () => 'Memuat cafe...',
+          error: (_, _) => 'Cafe gagal dimuat',
+        ),
+        style: TextStyle(
+          color: context.textPrimaryColor,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: cafe.when(
+        data: (value) => Text(
+          value.address,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: context.textSecondaryColor),
+        ),
+        loading: () => null,
+        error: (_, _) => Text(
+          'Coba lagi untuk memuat data cafe ini.',
+          style: TextStyle(color: context.textSecondaryColor),
+        ),
+      ),
+      onTap: cafe.asData == null
+          ? null
+          : () => context.push(AppRoutes.cafeDetailPath(cafeId)),
+      trailing: cafe.hasError
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Coba lagi',
+                  icon: Icon(
+                    Icons.refresh_rounded,
+                    color: context.textSecondaryColor,
+                  ),
+                  onPressed: () => ref.invalidate(cafeDetailProvider(cafeId)),
+                ),
+                removeButton,
+              ],
+            )
+          : removeButton,
     );
   }
 }

@@ -26,6 +26,7 @@ import '../../presentation/screens/onboarding/onboarding_screen.dart';
 import '../../presentation/screens/profile/my_reviews_screen.dart';
 import '../../presentation/screens/profile/profile_screen.dart';
 import '../../presentation/screens/profile/saved_cafes_screen.dart';
+import '../../presentation/screens/profile/search_history_screen.dart';
 import '../../presentation/screens/profile/settings_screen.dart';
 import '../../presentation/screens/search/search_screen.dart';
 import '../../presentation/screens/shell/app_shell.dart';
@@ -37,18 +38,19 @@ import '../../presentation/screens/shell/app_shell.dart';
 class AppRoutes {
   AppRoutes._();
 
-  static const String login      = '/login';
+  static const String login = '/login';
   static const String onboarding = '/onboarding';
-  static const String home       = '/home';
-  static const String map        = '/map';
-  static const String search     = '/search';
-  static const String profile    = '/profile';
+  static const String home = '/home';
+  static const String map = '/map';
+  static const String search = '/search';
+  static const String profile = '/profile';
   static const String cafeDetail = '/cafe/:id';
 
   // Profile sub-routes (TC-12, TC-14, TC-15)
-  static const String savedCafes  = '/profile/saved';
-  static const String myReviews   = '/profile/reviews';
-  static const String settings    = '/profile/settings';
+  static const String savedCafes = '/profile/saved';
+  static const String searchHistory = '/profile/history';
+  static const String myReviews = '/profile/reviews';
+  static const String settings = '/profile/settings';
 
   static String cafeDetailPath(String id) => '/cafe/$id';
 }
@@ -110,7 +112,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         final isLoggedIn = user != null;
         final destination = state.matchedLocation;
 
-        final isOnAuthPage = destination == AppRoutes.login ||
+        final isOnAuthPage =
+            destination == AppRoutes.login ||
             destination == AppRoutes.onboarding;
 
         // Not logged in → redirect to onboarding if trying to access protected screen
@@ -131,7 +134,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
 
-
     routes: [
       // ── Auth screens (outside the nav shell) ──────────────────────────────
       GoRoute(
@@ -149,27 +151,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: AppRoutes.home,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: HomeScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: HomeScreen()),
           ),
           GoRoute(
             path: AppRoutes.map,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: MapScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: MapScreen()),
           ),
           GoRoute(
             path: AppRoutes.search,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: SearchScreen(),
+            pageBuilder: (context, state) => NoTransitionPage(
+              child: SearchScreen(
+                initialQuery: state.uri.queryParameters['query'],
+                initialAspects:
+                    state.uri.queryParametersAll['aspect'] ?? const [],
+              ),
             ),
           ),
           GoRoute(
             path: AppRoutes.profile,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: ProfileScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: ProfileScreen()),
           ),
         ],
       ),
@@ -195,6 +198,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.settings,
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.searchHistory,
+        builder: (context, state) => const SearchHistoryScreen(),
       ),
     ],
   );

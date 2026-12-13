@@ -19,6 +19,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/router/app_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/search_history_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -35,8 +36,10 @@ class ProfileScreen extends ConsumerWidget {
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
         error: (e, _) => Center(
-          child: Text('Error: $e',
-              style: const TextStyle(color: AppColors.error)),
+          child: Text(
+            'Error: $e',
+            style: const TextStyle(color: AppColors.error),
+          ),
         ),
         data: (user) => _ProfileBody(user: user),
       ),
@@ -59,6 +62,26 @@ class _ProfileBody extends ConsumerStatefulWidget {
 class _ProfileBodyState extends ConsumerState<_ProfileBody> {
   bool _signingOut = false;
   bool _linking = false;
+
+  void _openSearchHistory() {
+    if (ref.read(googleUserIdProvider) != null) {
+      context.push(AppRoutes.searchHistory);
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Login diperlukan'),
+        content: const Text('silahkan login terlebih dahulu'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _handleSignOut() async {
     setState(() => _signingOut = true);
@@ -84,6 +107,7 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
     try {
       final result = await linkGoogleAccount();
       if (result != null && mounted) {
+        ref.invalidate(authStateProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Akun berhasil terhubung dengan Google!'),
@@ -94,10 +118,7 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.message),
-            backgroundColor: AppColors.error,
-          ),
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
         );
       }
     } catch (e) {
@@ -124,6 +145,10 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
         : (user?.displayName ?? 'Pengguna Cafind');
     final email = isAnonymous ? strings.noAccountEmail : (user?.email ?? '-');
     final photoUrl = user?.photoURL;
+    final uid = user?.uid;
+    final displayUid = uid == null
+        ? '-'
+        : (uid.length > 12 ? '${uid.substring(0, 12)}...' : uid);
 
     return CustomScrollView(
       slivers: [
@@ -135,7 +160,9 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  context.isDarkMode ? const Color(0xFF1C1814) : const Color(0xFFF2ECE1),
+                  context.isDarkMode
+                      ? const Color(0xFF1C1814)
+                      : const Color(0xFFF2ECE1),
                   context.backgroundColor,
                 ],
               ),
@@ -152,9 +179,12 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                       children: [
                         CircleAvatar(
                           radius: 50,
-                          backgroundColor: AppColors.primary.withValues(alpha: 0.2),
-                          backgroundImage:
-                              photoUrl != null ? NetworkImage(photoUrl) : null,
+                          backgroundColor: AppColors.primary.withValues(
+                            alpha: 0.2,
+                          ),
+                          backgroundImage: photoUrl != null
+                              ? NetworkImage(photoUrl)
+                              : null,
                           child: photoUrl == null
                               ? Icon(
                                   isAnonymous
@@ -168,7 +198,9 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                         if (isAnonymous)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.warning,
                               borderRadius: BorderRadius.circular(10),
@@ -190,10 +222,10 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                     // Name
                     Text(
                       displayName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: context.textPrimaryColor,
                       ),
                     ),
 
@@ -202,9 +234,9 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                     // Email
                     Text(
                       email,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: AppColors.textSecondary,
+                        color: context.textSecondaryColor,
                       ),
                     ),
 
@@ -213,17 +245,19 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                     // UID chip
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceElevated,
+                        color: context.surfaceElevatedColor,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Text(
-                        'UID: ${user?.uid.substring(0, 12) ?? '—'}...',
-                        style: const TextStyle(
+                        'UID: $displayUid',
+                        style: TextStyle(
                           fontSize: 11,
-                          color: AppColors.textHint,
+                          color: context.textSecondaryColor,
                           fontFamily: 'monospace',
                         ),
                       ),
@@ -249,13 +283,7 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
               _MenuItem(
                 icon: Icons.history_rounded,
                 label: strings.searchHistory,
-                onTap: () {}, // TODO: implement search history
-              ),
-              // TC-14: Navigate to my reviews
-              _MenuItem(
-                icon: Icons.star_border_rounded,
-                label: strings.myReviews,
-                onTap: () => context.push(AppRoutes.myReviews),
+                onTap: _openSearchHistory,
               ),
               // TC-15: Navigate to settings
               _MenuItem(
@@ -293,7 +321,9 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                           ),
                         )
                       : const Icon(Icons.logout_rounded, size: 20),
-                  label: Text(_signingOut ? '${strings.signOut}...' : strings.signOut),
+                  label: Text(
+                    _signingOut ? '${strings.signOut}...' : strings.signOut,
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.error,
                     side: BorderSide(
@@ -344,10 +374,7 @@ class _MenuItem extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: context.textPrimaryColor,
-                ),
+                style: TextStyle(fontSize: 15, color: context.textPrimaryColor),
               ),
             ),
             Icon(
@@ -383,15 +410,18 @@ class _UpgradeBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline_rounded,
-              color: AppColors.primary, size: 20),
+          const Icon(
+            Icons.info_outline_rounded,
+            color: AppColors.primary,
+            size: 20,
+          ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Text(
               'Simpan cafe favorit & riwayat pencarianmu\ndengan akun Google.',
               style: TextStyle(
                 fontSize: 12.5,
-                color: AppColors.textSecondary,
+                color: context.textSecondaryColor,
                 height: 1.5,
               ),
             ),

@@ -10,7 +10,7 @@ import '../../providers/language_provider.dart';
 /// ==========================
 /// 3 swipeable slides explaining Cafind's core capabilities:
 /// 1. Curated cafes in Malang with verified metadata.
-/// 2. AI vibe-matching powered by IndoBERT ABSA.
+/// 2. Recommendations based on review sentiment and semantic search.
 /// 3. Interactive OpenStreetMap spatial exploration.
 ///
 /// Features indicator dots, "Lewati" (Skip) action, and "Mulai" (Get Started) CTA.
@@ -68,7 +68,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         description: strings.onboardingSlide2Desc,
         tags: [
           (Icons.coffee_rounded, strings.onboardingSlide2Tag1),
-          (Icons.sentiment_very_satisfied_rounded, strings.onboardingSlide2Tag2),
+          (
+            Icons.sentiment_very_satisfied_rounded,
+            strings.onboardingSlide2Tag2,
+          ),
           (Icons.wifi_rounded, strings.onboardingSlide2Tag3),
         ],
       ),
@@ -92,69 +95,78 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             // ─── Top Bar: Logo & Skip Action ─────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // App branding
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    // App branding
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.local_cafe_rounded,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.local_cafe_rounded,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Caf',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: context.textPrimaryColor,
+                        const SizedBox(width: 8),
+                        RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: 'Caf',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: context.textPrimaryColor,
+                                ),
                               ),
-                            ),
-                            const TextSpan(
-                              text: 'ind',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
+                              const TextSpan(
+                                text: 'ind',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
 
-                  // Skip Button ("Lewati")
-                  if (_currentPage < 2)
-                    TextButton(
-                      onPressed: _goToLogin,
-                      style: TextButton.styleFrom(
-                        foregroundColor: context.textSecondaryColor,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      ),
-                      child: Text(
-                        strings.skip,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                    // Skip Button ("Lewati")
+                    if (_currentPage < 2)
+                      TextButton(
+                        onPressed: _goToLogin,
+                        style: TextButton.styleFrom(
+                          foregroundColor: context.textSecondaryColor,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                         ),
-                      ),
-                    )
-                  else
-                    const SizedBox(width: 48, height: 40),
-                ],
+                        child: Text(
+                          strings.skip,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 48, height: 40),
+                  ],
+                ),
               ),
             ),
 
@@ -166,101 +178,121 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 onPageChanged: (idx) => setState(() => _currentPage = idx),
                 itemBuilder: (context, index) {
                   final slide = slides[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Spacer(flex: 1),
-
-                        // Slide Graphic Card
-                        Center(
-                          child: Container(
-                            width: 120,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  AppColors.primary.withValues(alpha: isDark ? 0.28 : 0.22),
-                                  AppColors.primary.withValues(alpha: 0.05),
-                                ],
-                              ),
-                              border: Border.all(
-                                color: AppColors.primary.withValues(alpha: 0.35),
-                                width: 2,
-                              ),
-                            ),
-                            child: Icon(
-                              slide.icon,
-                              size: 58,
-                              color: AppColors.primary,
-                            ),
-                          ),
+                  return LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
                         ),
-
-                        const SizedBox(height: 36),
-
-                        // Title
-                        Text(
-                          slide.title,
-                          style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: context.textPrimaryColor,
-                                height: 1.2,
-                              ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Description
-                        Text(
-                          slide.description,
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                color: context.textSecondaryColor,
-                                height: 1.6,
-                              ),
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // Feature Badges
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: slide.tags
-                              .map(
-                                (t) => Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: context.surfaceElevatedColor,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: context.borderColor),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(t.$1, color: AppColors.primary, size: 16),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        t.$2,
-                                        style: TextStyle(
-                                          color: context.textSecondaryColor,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Slide Graphic Card
+                            Center(
+                              child: Container(
+                                width: 120,
+                                height: 120,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(
+                                    colors: [
+                                      AppColors.primary.withValues(
+                                        alpha: isDark ? 0.28 : 0.22,
                                       ),
+                                      AppColors.primary.withValues(alpha: 0.05),
                                     ],
                                   ),
+                                  border: Border.all(
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.35,
+                                    ),
+                                    width: 2,
+                                  ),
                                 ),
-                              )
-                              .toList(),
-                        ),
+                                child: Icon(
+                                  slide.icon,
+                                  size: 58,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
 
-                        const Spacer(flex: 2),
-                      ],
+                            const SizedBox(height: 36),
+
+                            // Title
+                            Text(
+                              slide.title,
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: context.textPrimaryColor,
+                                    height: 1.2,
+                                  ),
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // Description
+                            Text(
+                              slide.description,
+                              style: Theme.of(context).textTheme.bodyLarge
+                                  ?.copyWith(
+                                    color: context.textSecondaryColor,
+                                    height: 1.6,
+                                  ),
+                            ),
+
+                            const SizedBox(height: 24),
+
+                            // Feature Badges
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: slide.tags
+                                  .map(
+                                    (t) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: context.surfaceElevatedColor,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: context.borderColor,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            t.$1,
+                                            color: AppColors.primary,
+                                            size: 16,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              t.$2,
+                                              style: TextStyle(
+                                                color:
+                                                    context.textSecondaryColor,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   );
                 },
@@ -296,39 +328,52 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
                   // Actions
                   if (_currentPage < 2)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        TextButton(
-                          onPressed: _goToLogin,
-                          style: TextButton.styleFrom(
-                            foregroundColor: context.textSecondaryColor,
-                          ),
-                          child: Text(
-                            strings.skip,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: _nextPage,
-                          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                          label: Text(strings.next),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.black,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 24, vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          TextButton(
+                            onPressed: _goToLogin,
+                            style: TextButton.styleFrom(
+                              foregroundColor: context.textSecondaryColor,
                             ),
-                            textStyle: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                            child: Text(
+                              strings.skip,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                          ElevatedButton.icon(
+                            onPressed: _nextPage,
+                            icon: const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 18,
+                            ),
+                            label: Text(strings.next),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.black,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 14,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     )
                   else
                     SizedBox(

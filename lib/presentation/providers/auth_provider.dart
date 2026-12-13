@@ -13,6 +13,8 @@
 library;
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -60,26 +62,19 @@ final authLoadingProvider = Provider<bool>((ref) {
 ///   3. Sign into Firebase — triggers [authStateProvider] to emit a [User]
 ///
 /// Returns null if the user cancels the Google sign-in dialog.
-Future<UserCredential?> signInWithGoogle() async {
+Future<UserCredential?> signInWithGoogle({
+  GoogleSignIn? googleSignIn,
+  FirebaseAuth? firebaseAuth,
+}) async {
   try {
-    // Trigger the Google authentication flow
-    final googleUser = await GoogleSignIn().signIn();
-    if (googleUser == null) return null; // User cancelled
-
-    // Obtain the Google auth tokens
-    final googleAuth = await googleUser.authentication;
-
-    // Create a Firebase credential from the Google tokens
-    final credential = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
-      idToken: googleAuth.idToken,
+    final credential = await _googleCredential(googleSignIn ?? _googleSignIn);
+    if (credential == null) return null;
+    return await (firebaseAuth ?? FirebaseAuth.instance).signInWithCredential(
+      credential,
     );
-
-    // Sign into Firebase with the credential
-    return await FirebaseAuth.instance.signInWithCredential(credential);
   } on FirebaseAuthException catch (e) {
-    // Re-throw with a cleaner message for the UI layer
-    throw AuthException(e.code, e.message ?? 'Sign in failed');
+    debugPrint('Firebase Google sign-in failed: code=${e.code}');
+    throw AuthException.fromFirebase(e);
   }
 }
 
@@ -100,7 +95,7 @@ Future<UserCredential> signInAnonymously() async {
 /// After this call, [authStateProvider] will emit [null], which triggers
 /// the router to redirect to the login screen automatically.
 Future<void> signOut() async {
-  await GoogleSignIn().signOut();
+  await _googleSignIn.signOut();
   await FirebaseAuth.instance.signOut();
 }
 
@@ -118,31 +113,40 @@ Future<void> signOut() async {
 ///   - The user is not anonymous (already has a linked account).
 ///   - The Google sign-in is cancelled.
 ///   - Firebase linkWithCredential fails (e.g. account already exists).
-Future<UserCredential?> linkGoogleAccount() async {
-  final currentUser = FirebaseAuth.instance.currentUser;
+Future<UserCredential?> linkGoogleAccount({
+  GoogleSignIn? googleSignIn,
+  FirebaseAuth? firebaseAuth,
+}) async {
+  final auth = firebaseAuth ?? FirebaseAuth.instance;
+  final currentUser = auth.currentUser;
 
   if (currentUser == null) {
-    throw const AuthException('no-user', 'Tidak ada pengguna yang sedang masuk.');
+    throw const AuthException(
+      'no-user',
+      'Tidak ada pengguna yang sedang masuk.',
+    );
   }
   if (!currentUser.isAnonymous) {
     throw const AuthException(
-        'already-linked', 'Akun sudah terhubung dengan Google.');
+      'already-linked',
+      'Akun sudah terhubung dengan Google.',
+    );
   }
 
   try {
-    final googleUser = await GoogleSignIn().signIn();
-    if (googleUser == null) return null; // User cancelled
-
-    final googleAuth = await googleUser.authentication;
-    final credential = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
-      idToken: googleAuth.idToken,
-    );
-
-    // Link (not sign-in) — preserves the anonymous UID
-    return await currentUser.linkWithCredential(credential);
+    final credential = await _googleCredential(googleSignIn ?? _googleSignIn);
+    if (credential == null) return null;
+    try {
+      // Preserve guest UID for a new Google account.
+      return await currentUser.linkWithCredential(credential);
+    } on FirebaseAuthException catch (error) {
+      if (error.code != 'credential-already-in-use') rethrow;
+      // An existing Google account has its own UID and saved history.
+      return await auth.signInWithCredential(credential);
+    }
   } on FirebaseAuthException catch (e) {
-    throw AuthException(e.code, e.message ?? 'Account linking failed');
+    debugPrint('Firebase Google account linking failed: code=${e.code}');
+    throw AuthException.fromFirebase(e);
   }
 }
 
@@ -156,6 +160,78 @@ class AuthException implements Exception {
 
   const AuthException(this.code, this.message);
 
+  factory AuthException.fromGooglePlatform(PlatformException error) {
+    final status = _googleStatus(error);
+    if (status == '10') {
+      return const AuthException(
+        'google-configuration-error',
+        'Login Google belum dapat digunakan di versi aplikasi ini. Kamu bisa masuk sebagai tamu.',
+      );
+    }
+    if (error.code == GoogleSignIn.kNetworkError || status == '7') {
+      return const AuthException(
+        'network-request-failed',
+        'Tidak bisa terhubung ke Google. Periksa koneksi internet lalu coba lagi.',
+      );
+    }
+    return AuthException(error.code, 'Login Google gagal. Coba lagi.');
+  }
+
+  factory AuthException.fromFirebase(FirebaseAuthException error) {
+    final message = switch (error.code) {
+      'network-request-failed' => 'Tidak bisa terhubung ke Google. Periksa koneksi internet lalu coba lagi.',
+      'operation-not-allowed' =>
+        'Login Google belum tersedia. Kamu bisa masuk sebagai tamu.',
+      'user-disabled' => 'Akun ini dinonaktifkan. Gunakan akun Google lain.',
+      'too-many-requests' =>
+        'Terlalu banyak percobaan login. Tunggu sebentar lalu coba lagi.',
+      'invalid-credential' =>
+        'Sesi login Google tidak valid. Pilih akunmu dan coba lagi.',
+      _ => 'Login Google gagal. Coba lagi.',
+    };
+    return AuthException(error.code, message);
+  }
+
   @override
   String toString() => 'AuthException($code): $message';
+}
+
+final _googleSignIn = GoogleSignIn();
+
+final googleSignInActionProvider = Provider<Future<UserCredential?> Function()>(
+  (ref) {
+    return () => signInWithGoogle();
+  },
+);
+
+Future<OAuthCredential?> _googleCredential(GoogleSignIn googleSignIn) async {
+  try {
+    final googleUser = await googleSignIn.signIn();
+    if (googleUser == null) return null;
+    final googleAuth = await googleUser.authentication;
+    if (googleAuth.idToken == null || googleAuth.idToken!.isEmpty) {
+      throw const AuthException(
+        'missing-google-id-token',
+        'Login Google belum dapat digunakan di versi aplikasi ini. Kamu bisa masuk sebagai tamu.',
+      );
+    }
+    return GoogleAuthProvider.credential(
+      accessToken: googleAuth.accessToken,
+      idToken: googleAuth.idToken,
+    );
+  } on PlatformException catch (error) {
+    if (error.code == GoogleSignIn.kSignInCanceledError) return null;
+    // Log error identifiers only; never log OAuth tokens or account details.
+    final status = _googleStatus(error);
+    debugPrint(
+      'Google sign-in failed: platform=${error.code}, status=${status ?? 'unknown'}',
+    );
+    throw AuthException.fromGooglePlatform(error);
+  }
+}
+
+String? _googleStatus(PlatformException error) {
+  return RegExp(r'(?:ApiException:\s*|statusCode[=:]\s*)(\d+)')
+      .firstMatch(error.message ?? '')
+      ?.group(1);
 }

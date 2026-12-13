@@ -56,7 +56,19 @@ class AppStrings {
     required this.tabSemantic,
     required this.tabAbsa,
     required this.searchEmptyPrompt,
+    required this.searchIdlePrompt,
     required this.noRecommendationsFound,
+    required this.searchFailed,
+    required this.searchNameMatch,
+    required this.searchReviewMatch,
+    required this.searchPartialMatch,
+    required this.filterAllCriteria,
+    required this.filterReviewDateHint,
+    required this.searchPartialOnly,
+    required this.clearSearch,
+    required this.selectAspectsPrompt,
+    required this.refreshMap,
+    required this.myLocation,
     required this.profileTitle,
     required this.anonymousUser,
     required this.guestBadge,
@@ -86,8 +98,11 @@ class AppStrings {
     required this.aiTechnology,
     required this.aiTechnologyDesc,
     required this.sentimentAnalysis,
+    required this.sentimentAnalysisDescription,
+    required this.sentimentScore,
     required this.openingHours,
     required this.priceRange,
+    required this.priceUnavailable,
     required this.address,
     required this.reviews,
     required this.openInMaps,
@@ -96,6 +111,8 @@ class AppStrings {
     required this.aspectService,
     required this.aspectAmbience,
     required this.aspectWifi,
+    required this.aspectFacility,
+    required this.aspectFoodBeverage,
   });
 
   // App & Brand
@@ -145,7 +162,19 @@ class AppStrings {
   final String tabSemantic;
   final String tabAbsa;
   final String searchEmptyPrompt;
+  final String searchIdlePrompt;
   final String noRecommendationsFound;
+  final String searchFailed;
+  final String searchNameMatch;
+  final String searchReviewMatch;
+  final String searchPartialMatch;
+  final String filterAllCriteria;
+  final String filterReviewDateHint;
+  final String searchPartialOnly;
+  final String clearSearch;
+  final String selectAspectsPrompt;
+  final String refreshMap;
+  final String myLocation;
 
   // Profile Screen
   final String profileTitle;
@@ -183,8 +212,11 @@ class AppStrings {
 
   // Cafe Detail
   final String sentimentAnalysis;
+  final String sentimentAnalysisDescription;
+  final String sentimentScore;
   final String openingHours;
   final String priceRange;
+  final String priceUnavailable;
   final String address;
   final String reviews;
   final String openInMaps;
@@ -195,6 +227,19 @@ class AppStrings {
   final String aspectService;
   final String aspectAmbience;
   final String aspectWifi;
+  final String aspectFacility;
+  final String aspectFoodBeverage;
+
+  String absaAspectLabel(String aspect) => switch (aspect) {
+    'taste' => aspectTaste,
+    'price' => aspectPrice,
+    'service' => aspectService,
+    'ambience' => aspectAmbience,
+    'wifi' => aspectWifi,
+    'facility' => aspectFacility,
+    'food_beverage' => aspectFoodBeverage,
+    _ => aspect.replaceAll('_', ' '),
+  };
 
   // ─── Indonesian Locale (Default) ─────────────────────────────────────────
   static const AppStrings id = AppStrings(
@@ -228,7 +273,7 @@ class AppStrings {
     onboardingSlide3Tag3: 'Navigasi Cepat',
     searchBarHint: 'Cari cafe buat nugas, kencan, nongkrong...',
     recommendedForYou: 'Rekomendasi Untukmu',
-    popularCafes: 'Cafe Terpopuler',
+    popularCafes: 'Kafe populer',
     matchPercent: 'cocok',
     tryAgain: 'Coba Lagi',
     failedToLoad: 'Gagal memuat cafe',
@@ -240,7 +285,19 @@ class AppStrings {
     tabSemantic: 'Semantic Search',
     tabAbsa: 'ABSA Filter',
     searchEmptyPrompt: 'Masukkan kriteria pencarian',
+    searchIdlePrompt: 'Cari nama kafe atau sebutkan ciri yang kamu inginkan.',
     noRecommendationsFound: 'Tidak ada rekomendasi yang sesuai',
+    searchFailed: 'Gagal memuat hasil pencarian.',
+    searchNameMatch: 'Nama kafe cocok',
+    searchReviewMatch: 'Dari ulasan pengunjung',
+    searchPartialMatch: 'Cocok sebagian',
+    filterAllCriteria: 'Cocok semua kriteria',
+    filterReviewDateHint: 'Ulasan 2 tahun terakhir. Tanggal bisa berupa perkiraan.',
+    searchPartialOnly: 'Ulasan yang tersedia hanya mendukung sebagian kriteria pencarian.',
+    clearSearch: 'Hapus pencarian',
+    selectAspectsPrompt: 'Pilih aspek untuk melihat rekomendasi.',
+    refreshMap: 'Perbarui kafe di peta',
+    myLocation: 'Lokasi Saya',
     profileTitle: 'Profil',
     anonymousUser: 'Penjelajah Anonim',
     guestBadge: 'Tamu',
@@ -266,12 +323,16 @@ class AppStrings {
     sectionAbout: 'Tentang',
     appVersion: 'Versi Aplikasi',
     aboutApp: 'Cafind Malang',
-    aboutAppDesc: 'Aplikasi pencarian cafe cerdas berbasis Google Maps reviews & IndoBERT ABSA.',
+    aboutAppDesc: 'Aplikasi pencarian kafe berdasarkan ulasan Google Maps.',
     aiTechnology: 'Teknologi AI',
-    aiTechnologyDesc: 'IndoBERT Aspect-Based Sentiment Analysis & SBERT Embeddings.',
-    sentimentAnalysis: 'Analisis Sentimen AI',
+    aiTechnologyDesc: 'Analisis sentimen berbasis aturan dan pencarian semantik dengan SBERT.',
+    sentimentAnalysis: 'Analisis Sentimen',
+    sentimentAnalysisDescription:
+        'Persentase adalah rata-rata skor untuk sentimen yang paling sering terdeteksi pada tiap aspek.',
+    sentimentScore: 'Skor sentimen',
     openingHours: 'Jam Operasional',
     priceRange: 'Rentang Harga',
+    priceUnavailable: 'Harga belum tersedia',
     address: 'Alamat',
     reviews: 'Ulasan Pengunjung',
     openInMaps: 'Buka di Maps',
@@ -280,6 +341,8 @@ class AppStrings {
     aspectService: 'Pelayanan',
     aspectAmbience: 'Suasana',
     aspectWifi: 'WiFi',
+    aspectFacility: 'Fasilitas',
+    aspectFoodBeverage: 'Makanan dan minuman',
   );
 
   // ─── English Locale ──────────────────────────────────────────────────────
@@ -314,7 +377,7 @@ class AppStrings {
     onboardingSlide3Tag3: 'Instant Navigation',
     searchBarHint: 'Search cafes for studying, hanging out...',
     recommendedForYou: 'Recommended for You',
-    popularCafes: 'Popular Cafes',
+    popularCafes: 'Popular cafes',
     matchPercent: 'match',
     tryAgain: 'Try Again',
     failedToLoad: 'Failed to load cafes',
@@ -326,7 +389,19 @@ class AppStrings {
     tabSemantic: 'Semantic Search',
     tabAbsa: 'ABSA Filter',
     searchEmptyPrompt: 'Please enter search criteria',
+    searchIdlePrompt: 'Search by cafe name or describe what you want.',
     noRecommendationsFound: 'No matching recommendations found',
+    searchFailed: 'Could not load search results.',
+    searchNameMatch: 'Cafe name matches',
+    searchReviewMatch: 'From a visitor review',
+    searchPartialMatch: 'Partial match',
+    filterAllCriteria: 'Matches all criteria',
+    filterReviewDateHint: 'Reviews from the past 2 years. Dates may be approximate.',
+    searchPartialOnly: 'Available reviews only support part of your search.',
+    clearSearch: 'Clear search',
+    selectAspectsPrompt: 'Select an aspect to see recommendations.',
+    refreshMap: 'Refresh cafes on the map',
+    myLocation: 'My location',
     profileTitle: 'Profile',
     anonymousUser: 'Anonymous Explorer',
     guestBadge: 'Guest',
@@ -352,12 +427,16 @@ class AppStrings {
     sectionAbout: 'About',
     appVersion: 'App Version',
     aboutApp: 'Cafind Malang',
-    aboutAppDesc: 'Smart cafe recommendation platform using Google Maps reviews & IndoBERT ABSA.',
+    aboutAppDesc: 'A cafe finder based on Google Maps reviews.',
     aiTechnology: 'AI Technology',
-    aiTechnologyDesc: 'IndoBERT Aspect-Based Sentiment Analysis & SBERT Embeddings.',
-    sentimentAnalysis: 'AI Sentiment Analysis',
+    aiTechnologyDesc: 'Rule-based sentiment analysis and semantic search with SBERT.',
+    sentimentAnalysis: 'Sentiment Analysis',
+    sentimentAnalysisDescription:
+        'Each percentage is the average score for the most frequently detected sentiment for that aspect.',
+    sentimentScore: 'Sentiment score',
     openingHours: 'Opening Hours',
     priceRange: 'Price Range',
+    priceUnavailable: 'Price unavailable',
     address: 'Address',
     reviews: 'Customer Reviews',
     openInMaps: 'Open in Maps',
@@ -366,5 +445,7 @@ class AppStrings {
     aspectService: 'Service',
     aspectAmbience: 'Ambience',
     aspectWifi: 'WiFi',
+    aspectFacility: 'Facilities',
+    aspectFoodBeverage: 'Food and drinks',
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'core/firebase_options.dart';
 import 'core/router/app_router.dart';
 import 'core/constants/app_theme.dart';
 import 'presentation/providers/theme_provider.dart';
+import 'presentation/providers/cafe_notifications_provider.dart';
 
 /// Entry point.
 ///
@@ -41,8 +44,6 @@ void main() async {
     ),
   );
 }
-
-
 /// Riverpod observer to ensure all provider errors are visibly printed to the console
 base class CafindProviderObserver extends ProviderObserver {
   @override
@@ -69,11 +70,48 @@ base class CafindProviderObserver extends ProviderObserver {
   }
 }
 
-class CafindApp extends ConsumerWidget {
+class CafindApp extends ConsumerStatefulWidget {
   const CafindApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CafindApp> createState() => _CafindAppState();
+}
+
+class _CafindAppState extends ConsumerState<CafindApp> {
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!CafeNotifications.isSupported) return;
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_refreshNotifications()));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_refreshNotifications(connect: true));
+    });
+  }
+
+  Future<void> _refreshNotifications({bool connect = false}) async {
+    try {
+      final notifications = ref.read(cafeNotificationsProvider.notifier);
+      if (connect) {
+        await notifications.connect((id) {
+          if (mounted) unawaited(ref.read(appRouterProvider).push<void>(AppRoutes.cafeDetailPath(id)));
+        });
+      }
+      if (mounted) await notifications.refresh();
+    } catch (error) {
+      debugPrint('Cafe notification refresh failed (${error.runtimeType})');
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
 
@@ -87,4 +125,3 @@ class CafindApp extends ConsumerWidget {
     );
   }
 }
-
