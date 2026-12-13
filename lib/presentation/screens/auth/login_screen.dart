@@ -50,27 +50,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   Future<void> _handleGoogleSignIn() async {
-    setState(() { _loading = true; _errorMessage = null; });
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
     try {
-      await signInWithGoogle();
+      await ref.read(googleSignInActionProvider)();
       // No navigation needed — auth stream triggers the router guard
     } on AuthException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
-    } catch (e) {
-      if (mounted) setState(() => _errorMessage = 'Sign in failed. Please try again.');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Login Google gagal. Coba lagi.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _handleAnonymousSignIn() async {
-    setState(() { _loading = true; _errorMessage = null; });
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
     try {
       await signInAnonymously();
     } on AuthException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
     } catch (e) {
-      if (mounted) setState(() => _errorMessage = 'Could not sign in anonymously.');
+      if (mounted) {
+        setState(() => _errorMessage = 'Could not sign in anonymously.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -151,12 +161,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     if (_errorMessage != null) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.error.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: AppColors.error.withValues(alpha: 0.3)),
+                            color: AppColors.error.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Text(
                           _errorMessage!,
@@ -213,7 +226,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                         size: 20,
                       ),
                       label: 'Jelajahi Tanpa Akun',
-                      backgroundColor: AppColors.primary.withValues(alpha: 0.10),
+                      backgroundColor: AppColors.primary.withValues(
+                        alpha: 0.10,
+                      ),
                       foregroundColor: AppColors.primary,
                       borderColor: AppColors.primary.withValues(alpha: 0.3),
                     ),

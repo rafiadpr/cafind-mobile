@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../data/repositories/cafe_repository_impl.dart';
 import '../../domain/entities/cafe_entity.dart';
+import '../../domain/entities/search_history_entry.dart';
 import '../../domain/usecases/cafe_usecases.dart';
+import 'search_history_provider.dart';
 
 // --- Use Case Providers ---
 
@@ -16,8 +19,9 @@ final getRecommendationsUseCaseProvider = Provider((ref) {
 // --- Search Query State ---
 // Riverpod 3.x: StateProvider removed → use NotifierProvider instead.
 
-final searchQueryProvider =
-    NotifierProvider<SearchQueryNotifier, String>(SearchQueryNotifier.new);
+final searchQueryProvider = NotifierProvider<SearchQueryNotifier, String>(
+  SearchQueryNotifier.new,
+);
 
 class SearchQueryNotifier extends Notifier<String> {
   @override
@@ -29,35 +33,44 @@ class SearchQueryNotifier extends Notifier<String> {
 
 // --- Semantic Search Results ---
 
-/// Executes a semantic SBERT search whenever the query changes.
-/// Returns `AsyncValue<List<CafeEntity>>` — handles loading/error/data states.
-///
-/// TC-08: Returns an [emptyQueryError] flag instead of calling the API when
-///        the query is blank.
 final searchResultsProvider =
-    AsyncNotifierProvider<SearchNotifier, List<CafeEntity>>(
-  SearchNotifier.new,
-);
+    AsyncNotifierProvider<SearchNotifier, List<CafeEntity>>(SearchNotifier.new);
 
 class SearchNotifier extends AsyncNotifier<List<CafeEntity>> {
+  int _requestVersion = 0;
+
   @override
   Future<List<CafeEntity>> build() async => []; // Empty initially
 
   Future<void> search(String query) async {
-    if (query.trim().isEmpty) {
-      // TC-08: Do NOT call the API; signal validation failure via AsyncError
-      state = AsyncError(
-        EmptySearchQueryException(),
-        StackTrace.current,
-      );
+    final requestVersion = ++_requestVersion;
+    final submittedQuery = query.trim();
+    ref.read(searchQueryProvider.notifier).set(submittedQuery);
+    if (submittedQuery.isEmpty) {
+      state = AsyncError(EmptySearchQueryException(), StackTrace.current);
       return;
     }
+    final uid = ref.read(googleUserIdProvider);
+    final searchedAt = DateTime.now();
     state = const AsyncLoading();
     final useCase = ref.read(searchCafesUseCaseProvider);
-    state = await AsyncValue.guard(() => useCase(query.trim()));
+    final result = await AsyncValue.guard(() => useCase(submittedQuery));
+    if (!ref.mounted || requestVersion != _requestVersion) return;
+    state = result;
+    if (result.hasValue) {
+      await saveSearchHistory(
+        ref,
+        uid,
+        SearchHistoryEntry(query: submittedQuery, searchedAt: searchedAt),
+      );
+    }
   }
 
-  void clear() => state = const AsyncData([]);
+  void clear() {
+    _requestVersion++;
+    ref.read(searchQueryProvider.notifier).clear();
+    state = const AsyncData([]);
+  }
 }
 
 /// Thrown when the user submits an empty search query (TC-08).
@@ -74,12 +87,14 @@ class EmptySearchQueryException implements Exception {
 // Riverpod 3.x: StateProvider<List<String>> removed → use NotifierProvider.
 final selectedAspectsProvider =
     NotifierProvider<SelectedAspectsNotifier, List<String>>(
-  SelectedAspectsNotifier.new,
-);
+      SelectedAspectsNotifier.new,
+    );
 
 class SelectedAspectsNotifier extends Notifier<List<String>> {
   @override
   List<String> build() => [];
+
+  void set(List<String> aspects) => state = List.unmodifiable(aspects);
 
   /// Toggle an aspect and return the updated list immediately.
   /// TC-10: Callers must use the returned list for the recommend() call
@@ -98,20 +113,39 @@ class SelectedAspectsNotifier extends Notifier<List<String>> {
 
 final recommendationResultsProvider =
     AsyncNotifierProvider<RecommendationNotifier, List<CafeEntity>>(
-  RecommendationNotifier.new,
-);
+      RecommendationNotifier.new,
+    );
 
 class RecommendationNotifier extends AsyncNotifier<List<CafeEntity>> {
+  int _requestVersion = 0;
+
   @override
   Future<List<CafeEntity>> build() async => [];
 
   Future<void> recommend(List<String> aspects) async {
+    final requestVersion = ++_requestVersion;
     if (aspects.isEmpty) {
       state = const AsyncData([]);
       return;
     }
+    final uid = ref.read(googleUserIdProvider);
+    final searchedAt = DateTime.now();
+    final selected = List<String>.of(aspects);
     state = const AsyncLoading();
     final useCase = ref.read(getRecommendationsUseCaseProvider);
-    state = await AsyncValue.guard(() => useCase(aspects));
+    final result = await AsyncValue.guard(() => useCase(selected));
+    if (!ref.mounted || requestVersion != _requestVersion) return;
+    state = result;
+    if (result.hasValue) {
+      await saveSearchHistory(
+        ref,
+        uid,
+        SearchHistoryEntry(
+          query: selected.join(', '),
+          aspects: selected,
+          searchedAt: searchedAt,
+        ),
+      );
+    }
   }
 }
