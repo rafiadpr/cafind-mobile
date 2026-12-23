@@ -386,7 +386,8 @@ class _CafeNotificationsTileState
               ),
             ),
           ),
-        if (kDebugMode && defaultTargetPlatform == TargetPlatform.android)
+        if (CafeNotifications.allowFcmTokenCopy &&
+            defaultTargetPlatform == TargetPlatform.android)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Padding(

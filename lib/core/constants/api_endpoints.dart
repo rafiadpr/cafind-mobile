@@ -10,6 +10,7 @@ class ApiEndpoints {
 
   static const _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const _envCandidates = String.fromEnvironment('API_CANDIDATE_URLS');
+  static const fixedDeploymentOrigin = bool.fromEnvironment('CAFIND_FIXED_API_ORIGIN');
   static const defaultPort = '8000';
   static const localhostBaseUrl = 'http://127.0.0.1:$defaultPort';
   static const emulatorBaseUrl = 'http://10.0.2.2:$defaultPort';
@@ -35,6 +36,7 @@ class ApiEndpoints {
   static Future<String?> discoverWorkingBaseUrl({
     Duration timeout = const Duration(seconds: 3),
   }) async {
+    if (fixedDeploymentOrigin) return null;
     if (_discovery != null) return _discovery!;
     final future = _discover(timeout);
     _discovery = future;
