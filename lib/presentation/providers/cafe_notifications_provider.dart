@@ -24,6 +24,9 @@ enum CafeNotificationResult {
 }
 
 class CafeNotifications extends AsyncNotifier<bool> {
+  static const bool allowFcmTokenCopy =
+      kDebugMode || bool.fromEnvironment('CAFIND_SHOW_FCM_TOKEN');
+
   static bool get isSupported =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
@@ -130,7 +133,7 @@ class CafeNotifications extends AsyncNotifier<bool> {
   }
 
   Future<String?> getDemoFcmToken() async {
-    if (!kDebugMode || defaultTargetPlatform != TargetPlatform.android) {
+    if (!allowFcmTokenCopy || defaultTargetPlatform != TargetPlatform.android) {
       return null;
     }
     await _initialize();
